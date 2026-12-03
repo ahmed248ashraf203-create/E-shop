@@ -1,0 +1,63 @@
+{
+  "info": {
+    "name": "Rovanda Storefront API",
+    "description": "WordPress cookie and REST nonce customer API. Set baseUrl to the WordPress REST root (for example https://shop.example.com/wp/wp-json). Postman keeps the HttpOnly auth cookie in its cookie jar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://rovandaa.com/wp/wp-json" },
+    { "key": "wpNonce", "value": "" },
+    { "key": "email", "value": "customer@example.com" },
+    { "key": "password", "value": "Change-This-Password-29" },
+    { "key": "orderId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Register",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code < 300) { const body = pm.response.json(); if (body.nonce) pm.collectionVariables.set('wpNonce', body.nonce); }"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"first_name\": \"Mona\",\n  \"last_name\": \"Ali\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rovanda/v1/register" }
+    },
+    {
+      "name": "Login",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code < 300) { const body = pm.response.json(); if (body.nonce) pm.collectionVariables.set('wpNonce', body.nonce); }"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rovanda/v1/login" }
+    },
+    {
+      "name": "Session",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code < 300) { const body = pm.response.json(); if (body.nonce) pm.collectionVariables.set('wpNonce', body.nonce); }"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/rovanda/v1/session" }
+    },
+    {
+      "name": "Current customer (legacy /me)",
+      "request": { "method": "GET", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }], "url": "{{baseUrl}}/rovanda/v1/me" }
+    },
+    {
+      "name": "Update customer",
+      "request": { "method": "PUT", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"first_name\": \"Mona\",\n  \"billing_phone\": \"+201001234567\",\n  \"billing_state\": \"C\",\n  \"billing_country\": \"EG\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rovanda/v1/customer" }
+    },
+    {
+      "name": "List orders (paginated)",
+      "request": { "method": "GET", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }], "url": "{{baseUrl}}/rovanda/v1/customer/orders?page=1&per_page=10" }
+    },
+    {
+      "name": "List orders (legacy flat array)",
+      "request": { "method": "GET", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }], "url": "{{baseUrl}}/rovanda/v1/orders" }
+    },
+    {
+      "name": "Order details",
+      "request": { "method": "GET", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }], "url": "{{baseUrl}}/rovanda/v1/customer/orders/{{orderId}}" }
+    },
+    {
+      "name": "Governorates",
+      "request": { "method": "GET", "url": "{{baseUrl}}/rovanda/v1/governorates" }
+    },
+    {
+      "name": "Request password reset",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rovanda/v1/password-reset" }
+    },
+    {
+      "name": "Logout",
+      "request": { "method": "POST", "header": [{ "key": "X-WP-Nonce", "value": "{{wpNonce}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rovanda/v1/logout" }
+    }
+  ]
+}

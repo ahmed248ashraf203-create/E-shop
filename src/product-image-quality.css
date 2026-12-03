@@ -1,0 +1,72 @@
+/* Square 2500 x 2500 presentation target for WooCommerce product imagery. */
+.product-image,
+.collection-products .product-image {
+  aspect-ratio: 1 / 1 !important;
+}
+
+.product-image:has(img.low-resolution-photo) {
+  border: 1px solid #e5dfd2;
+  background: linear-gradient(145deg, #f7f5f0, #eae6dd);
+}
+
+.product-image img.low-resolution-photo {
+  position: absolute;
+  inset: auto;
+  inset-inline-start: 50%;
+  top: 50%;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  box-sizing: border-box;
+  object-fit: contain;
+  border: 8px solid #fff;
+  box-shadow: 0 8px 24px #34291b18;
+  transform: translate(-50%, -50%);
+  transition: none;
+}
+
+.detail-main-image-frame {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f0eee9;
+}
+
+.detail-main-image-frame.is-low-resolution {
+  padding: 14px;
+  border: 1px solid #e5dfd2;
+  background: linear-gradient(145deg, #f7f5f0, #eae6dd);
+}
+
+.detail-main-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: transparent;
+}
+
+.detail-main-image.low-resolution-photo {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+  object-fit: contain;
+  padding: 8px;
+  border: 1px solid #e2d9c9;
+  background: #fff;
+  box-shadow: 0 8px 24px #34291b18;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-image img.low-resolution-photo {
+    transition: none;
+  }
+}
+
+.translation-note{display:block;margin:5px 0;color:#917558;font-size:9px;line-height:1.6}.detail-copy>.translation-note{font-size:10px}

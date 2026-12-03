@@ -1,0 +1,197 @@
+.shop-category-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+.shop-category-card {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: auto;
+  border-radius: 8px;
+  background: #343434;
+  box-shadow: 0 8px 22px #17161214;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.shop-category-card::after {
+  content: none;
+}
+
+.shop-category-card > img,
+.shop-category-card > .shop-category-placeholder {
+  position: relative;
+  z-index: auto;
+  inset: auto;
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: linear-gradient(135deg, #d2c9bb, #857b6d);
+}
+
+.shop-category-card .shop-category-card-copy {
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 126px;
+  padding: 17px 12px 19px;
+  background: #343434;
+  color: #fff;
+  text-align: center;
+  transition: background 220ms ease;
+}
+
+.shop-category-card-copy small {
+  color: #d0bba5;
+  font: 9px 'DM Sans', 'IBM Plex Sans Arabic', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shop-category-card-copy b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1.45vw, 20px);
+  font-weight: 450;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.shop-category-card-copy .shop-category-card-cta {
+  display: inline-flex;
+  min-width: 120px;
+  min-height: 33px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  padding: 6px 14px;
+  border: 1px solid #ffffffaa;
+  border-radius: 999px;
+  color: #fff;
+  font: 8px 'DM Sans', 'IBM Plex Sans Arabic', sans-serif;
+  letter-spacing: 0.06em;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease;
+}
+
+.shop-category-index {
+  display: none;
+}
+
+.shop-category-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px #17161220;
+}
+
+.shop-category-card:hover .shop-category-card-copy {
+  background: #292929;
+}
+
+.shop-category-card:hover .shop-category-card-cta {
+  border-color: #fff;
+  background: #fff;
+  color: #292929;
+}
+
+.shop-category-card:focus-visible {
+  outline: 2px solid #a87754;
+  outline-offset: 3px;
+}
+
+@media (max-width: 1000px) {
+  .shop-category-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .shop-category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .shop-category-card {
+    border-radius: 7px;
+  }
+
+  .shop-category-card .shop-category-card-copy {
+    min-height: 112px;
+    gap: 7px;
+    padding: 13px 8px 15px;
+  }
+
+  .shop-category-card-copy small {
+    font-size: 7px;
+  }
+
+  .shop-category-card-copy b {
+    font-size: 14px;
+  }
+
+  .shop-category-card-copy .shop-category-card-cta {
+    min-width: 103px;
+    min-height: 29px;
+    font-size: 7px;
+  }
+}
+
+/* Keep the Best Sellers collection browser compact while retaining clear category links. */
+.is-bestsellers-page .shop-category-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.is-bestsellers-page .shop-category-card > img,
+.is-bestsellers-page .shop-category-card > .shop-category-placeholder {
+  aspect-ratio: 1.18 / 1;
+}
+
+.is-bestsellers-page .shop-category-card .shop-category-card-copy {
+  min-height: 102px;
+  gap: 6px;
+  padding: 12px 9px 13px;
+}
+
+.is-bestsellers-page .shop-category-card-copy b {
+  font-size: clamp(13px, 1.15vw, 16px);
+}
+
+.is-bestsellers-page .shop-category-card-copy .shop-category-card-cta {
+  min-width: 104px;
+  min-height: 29px;
+  padding: 5px 10px;
+}
+
+@media (max-width: 1000px) {
+  .is-bestsellers-page .shop-category-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (max-width: 680px) {
+  .is-bestsellers-page .shop-category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .is-bestsellers-page .shop-category-card .shop-category-card-copy {
+    min-height: 94px;
+    gap: 5px;
+    padding: 10px 7px 11px;
+  }
+
+  .is-bestsellers-page .shop-category-card-copy .shop-category-card-cta {
+    min-width: 96px;
+    min-height: 27px;
+    font-size: 7px;
+  }
+}

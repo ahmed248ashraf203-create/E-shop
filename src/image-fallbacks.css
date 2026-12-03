@@ -1,0 +1,48 @@
+.image-placeholder,
+.search-image-placeholder,
+.product-image-fallback,
+.detail-image-placeholder,
+.drawer-item-image-placeholder,
+.checkout-item-image-placeholder {
+  display: block;
+  background: linear-gradient(135deg, #efede7, #e5e1d7 48%, #f4f2ed);
+}
+
+.mega-promo .image-placeholder {
+  width: 100%;
+  height: 160px;
+}
+
+.search-image-placeholder {
+  width: 46px;
+  height: 48px;
+}
+
+.product-image-fallback {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+
+.detail-image-placeholder {
+  width: 100%;
+  min-height: 280px;
+}
+
+.drawer-item-image-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 80px;
+}
+
+.checkout-item-image-placeholder {
+  width: 54px;
+  height: 62px;
+}
+
+.account-order-image-placeholder {
+  display: block;
+  width: 56px;
+  height: 62px;
+  flex: none;
+  background: linear-gradient(135deg, #efede7, #e5e1d7 48%, #f4f2ed);
+}

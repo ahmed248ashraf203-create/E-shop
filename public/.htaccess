@@ -1,0 +1,10 @@
+# Rovanda React/Vite single-page app fallback for Apache/Hostinger.
+RewriteEngine On
+
+# Keep real assets and directories (including the /wp WordPress install) intact.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Let React handle product, collection, account, and other application routes.
+RewriteRule ^ index.html [L]
