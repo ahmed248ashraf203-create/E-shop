@@ -5,7 +5,7 @@ import { useStore } from '../context/store-state'
 import { useCopy } from '../i18n'
 import { money } from '../utils'
 import { applyStoreCoupon, summarizeStoreCoupon } from '../data/wordpressCommerce'
-import { findCatalogProductById } from '../data/catalog'
+import { findCatalogProductById, getProductSlug } from '../data/catalog'
 
 export function Cart() {
   const { products } = useCatalog()
@@ -105,8 +105,8 @@ export function Cart() {
           const lineTotal = unitPrice * item.quantity * (1 - item.discountPercent / 100)
           const itemKey = item.productId + '-' + (item.variantId ?? item.variant ?? '') + '-' + index
           return <article className="cart-line" key={itemKey}>
-            <Link to={'/products/' + product.slug} className="cart-image">{product.image ? <img src={product.image} alt={product.name[store.language]} loading="lazy" decoding="async"/> : <span className="cart-image-placeholder" aria-hidden="true"/>}</Link>
-            <div className="cart-product"><Link to={'/products/' + product.slug}>{product.name[store.language]}</Link><small>{item.variant || product.subtitle[store.language]}</small>{item.discountPercent > 0 && <small className="set-badge">{t('setSaving')} · {item.discountPercent}%</small>}<button type="button" onClick={() => removeItem(item, product.name[store.language])}>{t('remove')}</button></div>
+            <Link to={'/products/' + getProductSlug(product, store.language)} className="cart-image">{product.image ? <img src={product.image} alt={product.name[store.language]} loading="lazy" decoding="async"/> : <span className="cart-image-placeholder" aria-hidden="true"/>}</Link>
+            <div className="cart-product"><Link to={'/products/' + getProductSlug(product, store.language)}>{product.name[store.language]}</Link><small>{item.variant || product.subtitle[store.language]}</small>{item.discountPercent > 0 && <small className="set-badge">{t('setSaving')} · {item.discountPercent}%</small>}<button type="button" onClick={() => removeItem(item, product.name[store.language])}>{t('remove')}</button></div>
             <div className="quantity-control"><button aria-label={t('decrease')} onClick={() => { changeQuantity(item, item.quantity - 1); store.notify(t('cartUpdated')) }}>−</button><span>{item.quantity}</span><button aria-label={t('increase')} onClick={() => { changeQuantity(item, item.quantity + 1); store.notify(t('cartUpdated')) }}>+</button></div>
             <strong className="line-total">{money(lineTotal, store.language)}</strong>
           </article>

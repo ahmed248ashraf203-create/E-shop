@@ -4,7 +4,7 @@ import { useStore } from '../context/store-state'
 import { useCatalog } from '../context/catalog-state'
 import type { HeroSlide } from '../data/wordpress'
 import { useCopy } from '../i18n'
-import { belongsToBuildSetCategory, getRegularStorefrontCategories, getRegularStorefrontProducts, isBuildSetProduct } from '../data/catalog'
+import { belongsToBuildSetCategory, getProductSlug, getRegularStorefrontCategories, getRegularStorefrontProducts, isBuildSetProduct } from '../data/catalog'
 import './HeroCarousel.css'
 
 export function HeroCarousel() {
@@ -26,7 +26,7 @@ export function HeroCarousel() {
   })
   const slides: HeroSlide[] = regularWordPressSlides.length ? regularWordPressSlides : [
     ...regularCategories.slice(0, 3).map((category) => ({ image: category.image, title: category.name, copy: category.name, eyebrow: { en: 'SHOP BY CATEGORY', ar: 'تسوّقي حسب التصنيف' }, href: `/collections/${category.slug}` })),
-    ...regularProducts.slice(0, 1).map((product) => ({ image: product.image, title: product.name, copy: product.subtitle, eyebrow: { en: 'FEATURED PRODUCT', ar: 'منتج مميز' }, href: `/products/${product.slug}` })),
+    ...regularProducts.slice(0, 1).map((product) => ({ image: product.image, title: product.name, copy: product.subtitle, eyebrow: { en: 'FEATURED PRODUCT', ar: 'منتج مميز' }, href: `/products/${getProductSlug(product, language)}` })),
   ].filter((slide) => slide.image)
   const [active, setActive] = useState(0); const [paused, setPaused] = useState(false)
   useEffect(() => { if (paused || slides.length < 2) return; const timer = window.setInterval(() => setActive((index) => (index + 1) % slides.length), 6000); return () => window.clearInterval(timer) }, [paused, slides.length])

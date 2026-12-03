@@ -33,14 +33,16 @@ async function getAll<T>(url: string): Promise<T[]> {
   }
 }
 
-async function loadCatalog(language: 'en' | 'ar' = 'en') {
+type CatalogSource = [WpCategory[], WpProduct[], WpCategory[], WpProductTerms[]]
+async function loadCatalog(language: 'en' | 'ar' = 'en', source?: CatalogSource) {
   if (!api) return { products: [], categories: [] }
-  const [rawCategories, rawProducts, taxonomyCategories, productsWithTerms] = await Promise.all([
+  const data = source ?? await Promise.all([
     getAll<WpCategory>(`${api}/products/categories?per_page=100&hide_empty=false`),
     getAll<WpProduct>(`${api}/products?per_page=100`),
     getAll<WpCategory>(`${base}/wp/v2/product_cat?per_page=100`),
     getAll<WpProductTerms>(`${base}/wp/v2/product?per_page=100&_fields=id,product_cat,lang,translations`),
-  ])
+  ]) as CatalogSource
+  const [rawCategories, rawProducts, taxonomyCategories, productsWithTerms] = data
   const productTermsById = new Map(productsWithTerms.map((product) => [product.id, product]))
   const selectedTaxonomyCategories = taxonomyCategories.filter((category) => matchesLanguage(category.lang, category.name, language))
   const selectedProducts = rawProducts.filter((product) => matchesLanguage(productTermsById.get(product.id)?.lang, `${product.name} ${product.short_description} ${product.description}`, language))
@@ -70,14 +72,14 @@ async function loadCatalog(language: 'en' | 'ar' = 'en') {
     return {
       id: String(product.id), localizedIds: { en: String(translationIds?.en ?? product.id), ...(translationIds?.ar ? { ar: String(translationIds.ar) } : {}) }, localizedPrices: { en: currentPrice }, slug: product.slug, ...(product.sku ? { sku: product.sku } : {}), name: english(text(product.name)), subtitle: english(text(product.short_description) || text(category?.name || '')), description: english(description),
       price: currentPrice, ...(regularPrice > currentPrice ? { oldPrice: regularPrice } : {}),
-      image: product.images?.[0]?.src || '', category: category?.slug || '', color: attributeValue(/color|colour/i),
+      image: product.images?.[0]?.src || '', category: category?.slug || '', color: english(text(attributeValue(/color|colour|اللون/i))),
       galleryImages: [...new Set((product.images ?? []).map((image) => image.src).filter(Boolean))],
       categorySlugs: productCategories.map((item) => item.slug),
-      material: attributeValue(/material|fabric/i), size: english(text(attributeValue(/size/i))),
+      material: english(text(attributeValue(/material|fabric|الخامة|المادة/i))), size: english(text(attributeValue(/size|المقاس/i))),
       ...(product.has_options || product.type === 'variable' ? { requiresOptions: true } : {}),
       available: product.is_in_stock ?? product.stock_status !== 'outofstock',
       ...(typeof product.stock_quantity === 'number' ? { stockQuantity: product.stock_quantity } : {}),
-      rating: money(product.average_rating || '0'), ...(product.on_sale ? { tag: { en: 'Sale', ar: 'خصم' } } : {}),
+      rating: money(product.average_rating || '0'), reviewCount: product.review_count ?? 0, ...(product.on_sale ? { tag: { en: 'Sale', ar: 'خصم' } } : {}),
     }
   })
   const categoriesWithImages = mappedCategories.map((category) => {
@@ -99,12 +101,19 @@ async function loadCatalog(language: 'en' | 'ar' = 'en') {
 let catalogRequest: Promise<{ products: Product[]; categories: Category[] }> | undefined
 export function fetchCatalog() {
   if (!catalogRequest) catalogRequest = Promise.all([
-    loadCatalog('en'),
-    loadCatalog('ar').catch((error: unknown) => {
+    Promise.all([
+      getAll<WpCategory>(`${api}/products/categories?per_page=100&hide_empty=false`),
+      getAll<WpProduct>(`${api}/products?per_page=100`),
+      getAll<WpCategory>(`${base}/wp/v2/product_cat?per_page=100`),
+      getAll<WpProductTerms>(`${base}/wp/v2/product?per_page=100&_fields=id,product_cat,lang,translations`),
+    ]) as Promise<CatalogSource>,
+  ]).then(async ([source]) => Promise.all([
+    loadCatalog('en', source),
+    loadCatalog('ar', source).catch((error: unknown) => {
       console.warn('Could not load Arabic WordPress translations; showing available product copy.', error)
       return { products: [], categories: [] }
     }),
-  ]).then(([englishCatalog, arabicCatalog]) => {
+  ])).then(([englishCatalog, arabicCatalog]) => {
     if (!api) return englishCatalog
     const arabicProductsBySku = new Map(arabicCatalog.products.filter((product) => product.sku).map((product) => [product.sku!, product]))
     const arabicProductsById = new Map(arabicCatalog.products.map((product) => [product.id, product]))
@@ -140,12 +149,15 @@ export function fetchCatalog() {
         return {
           ...product,
           localizedIds: { ...product.localizedIds, en: product.id, ...(translated ? { ar: translated.id } : {}) },
+          localizedSlugs: { en: product.slug, ...(translated ? { ar: translated.slug } : {}) },
           localizedPrices: { ...product.localizedPrices, ...(translated ? { ar: translated.price } : {}) },
           languageAvailability: { en: true, ar: Boolean(translated && /[\u0600-\u06FF]/.test(translated.name.en)) },
           name: { en: product.name.en, ar: translated && /[\u0600-\u06FF]/.test(translated.name.en) ? translated.name.en : '' },
           subtitle: { en: product.subtitle.en, ar: translated && /[\u0600-\u06FF]/.test(translated.subtitle.en) ? translated.subtitle.en : '' },
           description: { en: product.description.en, ar: translated && /[\u0600-\u06FF]/.test(translated.description.en) ? translated.description.en : '' },
           size: { en: product.size.en, ar: translated?.size.en ?? '' },
+          color: { en: product.color.en, ar: translated?.color.en ?? '' },
+          material: { en: product.material.en, ar: translated?.material.en ?? '' },
         }
       }),
     }
@@ -171,7 +183,7 @@ async function loadHeroSlides(categories: Category[] = []): Promise<HeroSlide[]>
   const endpoint = (import.meta.env.VITE_WP_HERO_ENDPOINT as string | undefined) || `${base}/wp/v2/banners?per_page=100`
   const response = await fetch(endpoint)
   if (!response.ok) throw new Error('WordPress hero endpoint request failed')
-  const items = await response.json() as (Partial<HeroSlide> & { status?: string; title?: string | { rendered: string }; acf?: { subtitle?: string; banner_image?: number | { url?: string }; button_text?: string; button_link?: string; sort_order?: number } })[]
+  const items = await response.json() as (Partial<HeroSlide> & { status?: string; title?: string | { rendered: string }; title_ar?: string; acf?: { title_ar?: string; subtitle?: string; subtitle_ar?: string; banner_image?: number | { url?: string }; button_text?: string; button_text_ar?: string; button_link?: string; sort_order?: number } })[]
   if (items.every((item) => item.image && item.href && item.title && item.copy && item.eyebrow)) return items as HeroSlide[]
   const banners = items.filter((item) => item.status === 'publish' && item.acf?.banner_image).sort((a, b) => (a.acf?.sort_order ?? 0) - (b.acf?.sort_order ?? 0))
   const imageIds = [...new Set(banners.map((item) => typeof item.acf?.banner_image === 'number' ? item.acf.banner_image : 0).filter(Boolean))]
@@ -183,6 +195,10 @@ async function loadHeroSlides(categories: Category[] = []): Promise<HeroSlide[]>
     const image = typeof imageField === 'number' ? imageById.get(imageField) : imageField?.url
     const title = typeof item.title === 'string' ? item.title : item.title?.rendered ?? ''
     const copy = item.acf?.subtitle ?? ''
+    const titleAr = item.acf?.title_ar ?? item.title_ar ?? title
+    const copyAr = item.acf?.subtitle_ar ?? copy
+    const buttonText = item.acf?.button_text ?? 'Shop now'
+    const buttonTextAr = item.acf?.button_text_ar ?? buttonText
     const rawLink = item.acf?.button_link ?? ''
     if (!image || !title || !rawLink) return []
     const parsed = new URL(rawLink, window.location.origin)
@@ -191,7 +207,7 @@ async function loadHeroSlides(categories: Category[] = []): Promise<HeroSlide[]>
     let href = '/collections'
     if (parsed.pathname.includes('/product/')) href = `/products/${categorySlug}`
     else if (categorySlug && categorySlug !== 'shop' && categories.some((category) => category.slug === categorySlug)) href = `/collections/${categorySlug}`
-    return [{ image, title: english(text(title)), copy: english(text(copy)), eyebrow: english(item.acf?.button_text ?? 'ROVANDA'), buttonText: english(item.acf?.button_text ?? 'Shop now'), href }]
+    return [{ image, title: { en: text(title), ar: text(titleAr) || text(title) }, copy: { en: text(copy), ar: text(copyAr) || text(copy) }, eyebrow: { en: 'ROVANDA', ar: 'روفاندا' }, buttonText: { en: buttonText, ar: buttonTextAr }, href }]
   })
 }
 

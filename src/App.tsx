@@ -40,10 +40,9 @@ function RouteView() {
   const language = useStore().language;
   const t = useCopy(language);
   const pathname = path.split("?")[0];
-  const reviewData = useStore().reviews;
   useEffect(() => {
     const product = pathname.startsWith("/products/")
-      ? products.find((item) => item.slug === pathname.split("/")[2])
+      ? products.find((item) => item.slug === pathname.split("/")[2] || Object.values(item.localizedSlugs ?? {}).includes(pathname.split("/")[2]))
       : undefined;
     const category = pathname.startsWith("/collections/")
       ? categories.find((item) => item.slug === pathname.split("/")[2])
@@ -63,7 +62,7 @@ function RouteView() {
           : `تسوّقي ${category.name.ar} من روفاندا، بخامات وألوان متناسقة لبيت دافي ومريح.`
         : language === "en"
           ? "Rovanda brings together rugs, cushions, and curtains in thoughtful textures and colors, making it easy to create a warm, balanced home that feels unmistakably yours."
-          : "روفاندا بتجمع لك سجاد وخدديات وستاير بخامات وألوان متناسقة، عشان تعملي بيت دافي ومريح يشبه ذوقك.");
+          : "روفاندا بتجمع لك سجاد وخدّيات وستاير بخامات وألوان متناسقة، عشان تعملي بيت دافي ومريح يشبه ذوقك.");
     document.title = pageTitle;
     const setMeta = (
       selector: string,
@@ -149,9 +148,6 @@ function RouteView() {
     canonical.href = `${window.location.origin}${pathname}`;
     document.getElementById("product-jsonld")?.remove();
     if (product) {
-      const productReviews = reviewData.filter(
-        (review) => review.productId === product.id,
-      );
       const schema = {
         "@context": "https://schema.org",
         "@type": "Product",
@@ -167,17 +163,12 @@ function RouteView() {
           price: product.price,
           availability: "https://schema.org/InStock",
         },
-        ...(productReviews.length
+        ...(product.reviewCount && product.reviewCount > 0 && product.rating > 0
           ? {
               aggregateRating: {
                 "@type": "AggregateRating",
-                ratingValue: (
-                  productReviews.reduce(
-                    (sum, review) => sum + review.rating,
-                    0,
-                  ) / productReviews.length
-                ).toFixed(1),
-                reviewCount: productReviews.length,
+                ratingValue: product.rating.toFixed(1),
+                reviewCount: product.reviewCount,
               },
             }
           : {}),
@@ -188,7 +179,7 @@ function RouteView() {
       jsonLd.textContent = JSON.stringify(schema);
       document.head.appendChild(jsonLd);
     }
-  }, [pathname, language, reviewData, t, categories, products]);
+  }, [pathname, language, t, categories, products]);
   let page;
   if (pathname === "/") page = <Home />;
   else if (pathname === "/collections" || pathname.startsWith("/collections/"))

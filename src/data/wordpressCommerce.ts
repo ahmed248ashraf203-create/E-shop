@@ -52,7 +52,7 @@ export type SessionResult = {
   nonce?: string;
   customer?: Customer;
 };
-export type Governorate = { code: string; name: string };
+export type Governorate = { code: string; name: string; name_ar?: string };
 export type StoreAddress = {
   first_name: string;
   last_name: string;
@@ -438,7 +438,9 @@ async function storeRequest<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export async function fetchGovernorates() {
-  return accountRequest<Governorate[]>("governorates");
+  const arabicNames: Record<string, string> = { EGALX: 'الإسكندرية', EGASN: 'أسوان', EGAST: 'أسيوط', EGBA: 'البحر الأحمر', EGBH: 'البحيرة', EGBNS: 'بني سويف', EGC: 'القاهرة', EGDK: 'الدقهلية', EGDT: 'دمياط', EGFYM: 'الفيوم', EGGH: 'الغربية', EGGZ: 'الجيزة', EGIS: 'الإسماعيلية', EGJS: 'جنوب سيناء', EGKB: 'القليوبية', EGKFS: 'كفر الشيخ', EGKN: 'قنا', EGLX: 'الأقصر', EGMN: 'المنيا', EGMNF: 'المنوفية', EGMT: 'مطروح', EGPTS: 'بورسعيد', EGSHG: 'سوهاج', EGSHR: 'الشرقية', EGSIN: 'شمال سيناء', EGSUZ: 'السويس', EGWAD: 'الوادي الجديد' };
+  const items = await accountRequest<Governorate[]>("governorates");
+  return items.map((item) => ({ ...item, ...(arabicNames[item.code] ? { name_ar: arabicNames[item.code] } : {}) }));
 }
 
 function addressPayload(address: StoreAddress) {

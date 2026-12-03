@@ -97,7 +97,7 @@ export function Checkout() {
   const typeGovernorate = (value: string) => {
     setGovernorateQuery(value)
     if (governorates.length) {
-      const match = governorates.find((item) => item.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.code.toLocaleLowerCase() === value.trim().toLocaleLowerCase())
+      const match = governorates.find((item) => item.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.name_ar?.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.code.toLocaleLowerCase() === value.trim().toLocaleLowerCase())
       if (!match) {
         quoteSequence.current += 1
         setFields((current) => ({ ...current, state: '' }))
@@ -177,7 +177,7 @@ export function Checkout() {
         <section className="checkout-section"><h2><i>02</i>{t('shippingAddress')}</h2><div className="form-grid">
           <label className="span-two">{t('address')} *<input required autoComplete="street-address" value={fields.address_1} onChange={(event) => update('address_1', event.target.value)}/></label>
           <label className="span-two">{t('apartment')}<input value={fields.address_2} onChange={(event) => update('address_2', event.target.value)}/></label>
-          <label>{t('governorate')} *{governorates.length ? <input list="wp-governorates" required autoComplete="address-level1" value={governorateQuery} onChange={(event) => typeGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Start typing a governorate' : 'اكتبي اسم المحافظة'}/> : <input required autoComplete="address-level1" value={fields.state} onChange={(event) => update('state', event.target.value)} onBlur={(event) => void onGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Governorate' : 'المحافظة'}/ >}{governorates.length > 0 && <datalist id="wp-governorates">{governorates.map((item) => <option key={item.code} value={item.name} label={item.code}/>)}</datalist>}</label>
+          <label>{t('governorate')} *{governorates.length ? <input list="wp-governorates" required autoComplete="address-level1" value={governorateQuery} onChange={(event) => typeGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Start typing a governorate' : 'اكتبي اسم المحافظة'}/> : <input required autoComplete="address-level1" value={fields.state} onChange={(event) => update('state', event.target.value)} onBlur={(event) => void onGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Governorate' : 'المحافظة'}/ >}{governorates.length > 0 && <datalist id="wp-governorates">{governorates.map((item) => <option key={item.code} value={store.language === 'ar' ? item.name_ar ?? item.name : item.name} label={item.code}/>)}</datalist>}</label>
           <label>{t('city')} *<input required autoComplete="address-level2" value={fields.city} onChange={(event) => update('city', event.target.value)}/></label>
           <label>{store.language === 'en' ? 'Postal code (optional)' : 'الرمز البريدي (اختياري)'}<input autoComplete="postal-code" value={fields.postcode} onChange={(event) => update('postcode', event.target.value)}/></label>
           <label className="span-two">{t('notes')}<textarea rows={3} value={fields.note} onChange={(event) => update('note', event.target.value)}/></label>

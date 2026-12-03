@@ -2,6 +2,7 @@ export type Localized = { en: string; ar: string }
 export type Product = {
   id: string
   slug: string
+  localizedSlugs?: Partial<Record<'en' | 'ar', string>>
   sku?: string
   localizedIds?: Partial<Record<'en' | 'ar', string>>
   localizedPrices?: Partial<Record<'en' | 'ar', number>>
@@ -18,10 +19,11 @@ export type Product = {
   galleryImages?: string[]
   category: string
   categorySlugs?: string[]
-  color: string
-  material: string
+  color: Localized
+  material: Localized
   size: Localized
   rating: number
+  reviewCount?: number
   tag?: Localized
   bundle?: boolean
 }
@@ -29,6 +31,9 @@ export type Category = { slug: string; name: Localized; languageAvailability?: {
 
 export function findCatalogProductById(products: Product[], id: string) {
   return products.find((product) => product.id === id || Object.values(product.localizedIds ?? {}).includes(id))
+}
+export function getProductSlug(product: Product, language: 'en' | 'ar') {
+  return product.localizedSlugs?.[language] || product.slug
 }
 
 const categoryKey = (value: string) => value.toLocaleLowerCase().trim().replace(/[^a-z0-9]+/g, '-')

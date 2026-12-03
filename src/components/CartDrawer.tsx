@@ -4,7 +4,7 @@ import { Link } from "../context/RouterContext";
 import { useStore } from "../context/store-state";
 import { useCopy } from "../i18n";
 import { money } from "../utils";
-import { findCatalogProductById } from "../data/catalog";
+import { findCatalogProductById, getProductSlug } from "../data/catalog";
 import "./CartDrawer.css";
 
 export function CartDrawer() {
@@ -81,7 +81,7 @@ export function CartDrawer() {
                     key={`${item.productId}-${item.variant ?? ""}-${item.discountPercent}-${index}`}
                   >
                     <Link
-                      to={`/products/${product.slug}`}
+                      to={`/products/${getProductSlug(product, store.language)}`}
                       className="drawer-item-image"
                       onClick={close}
                     >
@@ -94,7 +94,7 @@ export function CartDrawer() {
                     </Link>
                     <div className="drawer-item-copy">
                       <Link
-                        to={`/products/${product.slug}`}
+                        to={`/products/${getProductSlug(product, store.language)}`}
                         className="drawer-item-name"
                         onClick={close}
                       >
