@@ -63,11 +63,11 @@ export function Cart() {
   }
   const changeQuantity = (item: (typeof store.cart)[number], quantity: number) => {
     syncCouponAfterEdit()
-    store.changeQuantity(item.productId, quantity, item.discountPercent, item.variant, item.variantPrice)
+    store.changeQuantity(item.productId, quantity, item.variant, item.variantId)
   }
   const removeItem = (item: (typeof store.cart)[number], productName: string) => {
     syncCouponAfterEdit()
-    store.removeFromCart(item.productId, item.discountPercent, item.variant, item.variantPrice)
+    store.removeFromCart(item.productId, item.variant, item.variantId)
     store.notify(t('removed') + '::' + productName)
   }
   const apply = () => {
@@ -101,9 +101,9 @@ export function Cart() {
         {store.cart.map((item, index) => {
           const product = findCatalogProductById(products, item.productId)
           if (!product) return <article className="cart-line cart-line-unavailable" key={`${item.productId}-unavailable-${index}`}><div className="cart-image cart-image-placeholder" aria-hidden="true">□</div><div className="cart-product"><b>{store.language === 'en' ? 'Product unavailable' : 'المنتج غير متاح'}</b><small>{item.variant || item.productId}</small><button type="button" onClick={() => removeItem(item, store.language === 'en' ? 'Product unavailable' : 'المنتج غير متاح')}>{t('remove')}</button></div><div className="quantity-control"><button aria-label={t('decrease')} onClick={() => changeQuantity(item, item.quantity - 1)}>−</button><span>{item.quantity}</span><button aria-label={t('increase')} onClick={() => changeQuantity(item, item.quantity + 1)}>+</button></div><strong className="line-total">—</strong></article>
-          const unitPrice = item.variantPrice ?? product.price
+          const unitPrice = item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price
           const lineTotal = unitPrice * item.quantity * (1 - item.discountPercent / 100)
-          const itemKey = item.productId + '-' + item.discountPercent + '-' + (item.variant ?? '') + '-' + (item.variantPrice ?? '') + '-' + index
+          const itemKey = item.productId + '-' + (item.variantId ?? item.variant ?? '') + '-' + index
           return <article className="cart-line" key={itemKey}>
             <Link to={'/products/' + product.slug} className="cart-image">{product.image ? <img src={product.image} alt={product.name[store.language]} loading="lazy" decoding="async"/> : <span className="cart-image-placeholder" aria-hidden="true"/>}</Link>
             <div className="cart-product"><Link to={'/products/' + product.slug}>{product.name[store.language]}</Link><small>{item.variant || product.subtitle[store.language]}</small>{item.discountPercent > 0 && <small className="set-badge">{t('setSaving')} · {item.discountPercent}%</small>}<button type="button" onClick={() => removeItem(item, product.name[store.language])}>{t('remove')}</button></div>

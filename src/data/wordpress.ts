@@ -4,7 +4,7 @@ export type HeroSlide = { image: string; title: Localized; copy: Localized; eyeb
 type WpCategoryImage = string | { src?: string; source_url?: string; thumbnail?: string; url?: string } | null
 type WpCategory = { id: number; name: string; slug: string; parent: number; count: number; image?: WpCategoryImage; lang?: string; translations?: Record<string, number> }
 type WpVariation = { id: number; attributes?: { name?: string; attribute?: string; value?: string; option?: string }[]; prices?: { price: string; currency_minor_unit: number }; price?: string }
-type WpProduct = { id: number; name: string; slug: string; sku?: string; type?: string; has_options?: boolean; description: string; short_description: string; prices?: { price: string; regular_price: string; currency_minor_unit: number }; price: string; regular_price: string; images?: { src: string; alt?: string }[]; categories?: { id: number; name: string; slug: string }[]; average_rating?: string; on_sale?: boolean; stock_status?: string; attributes?: { name: string; options?: string[]; terms?: { name: string; slug: string }[] }[]; variations?: WpVariation[]; permalink?: string }
+type WpProduct = { id: number; name: string; slug: string; sku?: string; type?: string; has_options?: boolean; description: string; short_description: string; prices?: { price: string; regular_price: string; currency_minor_unit: number }; price: string; regular_price: string; images?: { src: string; alt?: string }[]; categories?: { id: number; name: string; slug: string }[]; average_rating?: string; review_count?: number; on_sale?: boolean; is_in_stock?: boolean; stock_status?: string; stock_quantity?: number | null; attributes?: { name: string; options?: string[]; terms?: { name: string; slug: string }[] }[]; variations?: WpVariation[]; permalink?: string }
 type WpProductTerms = { id: number; product_cat?: number[]; lang?: string; translations?: Record<string, number> }
 const base = (import.meta.env.VITE_WP_URL as string | undefined)?.replace(/\/$/, '')
 const api = base ? `${base}/wc/store/v1` : ''
@@ -18,9 +18,18 @@ async function getAll<T>(url: string): Promise<T[]> {
   const collected: T[] = []
   for (let page = 1; ; page += 1) {
     const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}page=${page}`)
-    if (!response.ok) throw new Error(`WooCommerce Store API request failed (${response.status})`)
+    if (!response.ok) {
+      const error = await response.json().catch(() => null) as { code?: string } | null
+      if (error?.code === 'rest_post_invalid_page_number') return collected
+      throw new Error(`WooCommerce Store API request failed (${response.status})`)
+    }
     const items = await response.json() as T[]
     collected.push(...items)
+    const totalPages = Number(response.headers.get('X-WP-TotalPages'))
+    if (Number.isInteger(totalPages) && totalPages > 0) {
+      if (page >= totalPages) return collected
+      continue
+    }
     if (items.length < 100) return collected
   }
 }
@@ -82,6 +91,8 @@ async function loadCatalog(language: 'en' | 'ar' = 'en') {
       categorySlugs: productCategories.map((item) => item.slug),
       material: attributeValue(/material|fabric/i), size: english(text(attributeValue(/size/i))),
       ...(sizes.length ? { sizes } : {}), ...(product.has_options || product.type === 'variable' ? { requiresOptions: true } : {}),
+      available: product.is_in_stock ?? product.stock_status !== 'outofstock',
+      ...(typeof product.stock_quantity === 'number' ? { stockQuantity: product.stock_quantity } : {}),
       rating: money(product.average_rating || '0'), ...(product.on_sale ? { tag: { en: 'Sale', ar: 'خصم' } } : {}),
     }
   })

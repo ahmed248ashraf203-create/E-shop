@@ -70,11 +70,11 @@ export function CartDrawer() {
                 if (!product) return (
                   <article className="drawer-item drawer-item-unavailable" key={`${item.productId}-unavailable-${index}`}>
                     <div className="drawer-item-image drawer-item-image-placeholder" aria-hidden="true">□</div>
-                    <div className="drawer-item-copy"><b className="drawer-item-name">{store.language === "en" ? "Product unavailable" : "المنتج غير متاح"}</b><small>{item.variant || item.productId}</small><div className="quantity-control"><button type="button" aria-label={t("decrease")} onClick={() => store.changeQuantity(item.productId, item.quantity - 1, item.discountPercent, item.variant, item.variantPrice)}>−</button><span>{item.quantity}</span><button type="button" aria-label={t("increase")} onClick={() => store.changeQuantity(item.productId, item.quantity + 1, item.discountPercent, item.variant, item.variantPrice)}>+</button></div></div>
-                    <div className="drawer-item-price"><b>—</b><button type="button" onClick={() => store.removeFromCart(item.productId, item.discountPercent, item.variant, item.variantPrice)}>{t("remove")}</button></div>
+                    <div className="drawer-item-copy"><b className="drawer-item-name">{store.language === "en" ? "Product unavailable" : "المنتج غير متاح"}</b><small>{item.variant || item.productId}</small><div className="quantity-control"><button type="button" aria-label={t("decrease")} onClick={() => store.changeQuantity(item.productId, item.quantity - 1, item.variant, item.variantId)}>−</button><span>{item.quantity}</span><button type="button" aria-label={t("increase")} onClick={() => store.changeQuantity(item.productId, item.quantity + 1, item.variant, item.variantId)}>+</button></div></div>
+                    <div className="drawer-item-price"><b>—</b><button type="button" onClick={() => store.removeFromCart(item.productId, item.variant, item.variantId)}>{t("remove")}</button></div>
                   </article>
                 );
-                const price = item.variantPrice ?? product.price;
+                const price = item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price;
                 return (
                   <article
                     className="drawer-item"
@@ -116,9 +116,8 @@ export function CartDrawer() {
                             store.changeQuantity(
                               item.productId,
                               item.quantity - 1,
-                              item.discountPercent,
                               item.variant,
-                              item.variantPrice,
+                              item.variantId,
                             )
                           }
                         >
@@ -132,9 +131,8 @@ export function CartDrawer() {
                             store.changeQuantity(
                               item.productId,
                               item.quantity + 1,
-                              item.discountPercent,
                               item.variant,
-                              item.variantPrice,
+                              item.variantId,
                             )
                           }
                         >
@@ -156,9 +154,8 @@ export function CartDrawer() {
                         onClick={() => {
                           store.removeFromCart(
                             item.productId,
-                            item.discountPercent,
                             item.variant,
-                            item.variantPrice,
+                            item.variantId,
                           );
                           store.notify(
                             `${t("removed")}::${product.name[store.language]}`,

@@ -158,6 +158,7 @@ export type StoreVariation = {
   label: string;
   price: number;
   available: boolean;
+  stockQuantity?: number;
   variation: { attribute: string; value: string }[];
 };
 const productVariationCache = new Map<string, Promise<StoreVariation[]>>();
@@ -180,6 +181,7 @@ export function fetchProductVariations(productId: string, language: "en" | "ar")
       prices?: { price?: string; currency_minor_unit?: number };
       is_in_stock?: boolean;
       stock_status?: string;
+      stock_quantity?: number | null;
     }[];
     const options = variations.flatMap((item) => {
       const attrs = (item.attributes ?? []).flatMap((attr) => {
@@ -192,7 +194,7 @@ export function fetchProductVariations(productId: string, language: "en" | "ar")
       const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : 0;
       const sizeAttr = attrs.find((attr) => /size|length/i.test(attr.attribute));
       const label = attrs.length > 1 ? attrs.map((attr) => attr.value).join(" / ") : sizeAttr?.value ?? attrs[0].value;
-      return [{ variationId: item.id, label, price, available: item.is_in_stock ?? item.stock_status !== "outofstock", variation: attrs }];
+      return [{ variationId: item.id, label, price, available: item.is_in_stock ?? item.stock_status !== "outofstock", ...(typeof item.stock_quantity === 'number' ? { stockQuantity: item.stock_quantity } : {}), variation: attrs }];
     });
     const pricedOptions = await fetchVariationPrices(options);
     return pricedOptions.filter((option) => Number.isFinite(option.price) && option.price > 0);

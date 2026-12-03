@@ -63,6 +63,7 @@ const messages = {
     buyNow: "Buy now",
     added: "Added to your bag",
     from: "From",
+    outOfStock: "Out of stock",
     storyEyebrow: "Made for everyday living",
     storyTitle: "A little more feeling at home.",
     storyText:
@@ -229,6 +230,7 @@ const messages = {
     buyNow: "اشتري الآن",
     added: "اضافة الى السلة ",
     from: "يبدأ من",
+    outOfStock: "غير متوفر",
     storyEyebrow: "مصنوع لتفاصيل يومك",
     storyTitle: "راحة ودفء في كل ركن.",
     storyText: "خامات طبيعية وألوان هادئة وقطع تخلي بيتك شبهك.",

@@ -8,6 +8,8 @@ export type Product = {
   name: Localized
   languageAvailability?: { en: boolean; ar: boolean }
   requiresOptions?: boolean
+  available?: boolean
+  stockQuantity?: number
   subtitle: Localized
   description: Localized
   price: number
