@@ -8,7 +8,7 @@ import {
 import type { Product } from "../data/catalog";
 import { findCatalogProductById } from "../data/catalog";
 import { fetchProductVariations, prepareStoreCart, summarizeStoreCoupon } from "../data/wordpressCommerce";
-import { StoreContext, type CartItem, type Language, type Review } from "./store-context";
+import { StoreContext, type CartItem, type Language } from "./store-context";
 const clearCachedCouponDiscount = () => {
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.removeItem("rovanda-applied-coupon-discount");
@@ -53,15 +53,11 @@ export function StoreProvider({
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem("dar-wishlist") || "[]") as string[]; } catch { return []; }
   });
-  const [reviews, setReviews] = useState<Review[]>(() => {
-    try { return JSON.parse(localStorage.getItem("dar-reviews") || "[]") as Review[]; } catch { return []; }
-  });
   const [toast, setToast] = useState("");
   useEffect(() => {
     localStorage.setItem("dar-cart", JSON.stringify(cart));
   }, [cart]);
   useEffect(() => { localStorage.setItem("dar-wishlist", JSON.stringify(wishlistIds)); }, [wishlistIds]);
-  useEffect(() => { localStorage.setItem("dar-reviews", JSON.stringify(reviews)); }, [reviews]);
   useEffect(() => {
     localStorage.setItem("dar-language", language);
     document.documentElement.lang = language;
@@ -181,7 +177,6 @@ export function StoreProvider({
   };
   const clearCart = () => { clearSavedCoupon(); setVerifiedCartSubtotal(null); setCart([]); };
   const toggleWishlist = (productId: string) => setWishlistIds((ids) => ids.includes(productId) ? ids.filter((id) => id !== productId) : [...ids, productId]);
-  const addReview = (review: Omit<Review, 'id' | 'createdAt'>) => setReviews((items) => [{ ...review, id: crypto.randomUUID(), createdAt: new Date().toISOString() }, ...items]);
   const cartCount = cart.reduce((count, item) => count + item.quantity, 0);
   const localSubtotal = cart.reduce(
     (sum, item) =>
@@ -204,8 +199,6 @@ export function StoreProvider({
       setCartOpen,
       wishlistIds,
       toggleWishlist,
-      reviews,
-      addReview,
       addToCart,
       changeQuantity,
       removeFromCart,
@@ -213,7 +206,7 @@ export function StoreProvider({
       toast,
       notify: setToast,
     }),
-    [language, cart, cartCount, subtotal, verifiedCartSubtotal, cartOpen, wishlistIds, reviews, toast, addToCart, changeQuantity, removeFromCart, clearCart, toggleWishlist],
+    [language, cart, cartCount, subtotal, verifiedCartSubtotal, cartOpen, wishlistIds, toast, addToCart, changeQuantity, removeFromCart, clearCart, toggleWishlist],
   );
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

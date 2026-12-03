@@ -19,6 +19,10 @@ A WordPress plugin for the Rovanda React storefront. WordPress and WooCommerce r
 4. Configure the frontend API root. In Vite, `VITE_WP_URL` must be the REST API root (not the site home URL), such as `https://shop.example.com/wp/wp-json`. The frontend appends `/wc/store/v1` and `/rovanda/v1`.
 5. In production rebuild/redeploy the frontend after changing its API root. The local Vite proxy settings are development-only.
 
+## Deploy
+
+After changing this plugin, upload the new `rovanda-storefront-api.zip` from this repository in WordPress Admin → Plugins → Add New Plugin → Upload Plugin, replace the existing version if prompted, and activate the updated plugin. Then confirm `/wp-json/rovanda/v1/reviews?product={id}&page=1&per_page=10` returns reviews and the `X-WP-Total` header.
+
 ## Authentication model
 
 Registration and login set WordPress's HttpOnly auth cookies and return a `wp_rest` nonce. The frontend sends that nonce in `X-WP-Nonce` for authenticated REST requests, with `credentials: include`. The login secret and session cookie are never saved to localStorage. The nonce is kept in memory; a non-secret session marker in sessionStorage is used only by existing guest-order UI logic. On a fresh tab, call `GET /session` to validate the cookie and get a fresh nonce.

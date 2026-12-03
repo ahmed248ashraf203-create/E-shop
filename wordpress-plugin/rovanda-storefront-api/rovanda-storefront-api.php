@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Rovanda Storefront API
  * Description: Cookie-authenticated customer, profile, and order endpoints for the Rovanda React storefront.
- * Version: 2.0.2
+ * Version: 2.0.3
  * Requires PHP: 7.4
  * Text Domain: rovanda-storefront-api
  */
@@ -32,7 +32,7 @@ final class Rovanda_Storefront_API {
 		register_rest_route( self::REST_NS, '/logout', array( 'methods' => WP_REST_Server::CREATABLE, 'callback' => array( __CLASS__, 'logout_customer' ), 'permission_callback' => $customer ) );
 		register_rest_route( self::REST_NS, '/password-reset', array( 'methods' => WP_REST_Server::CREATABLE, 'callback' => array( __CLASS__, 'password_reset' ), 'permission_callback' => $public ) );
 		register_rest_route( self::REST_NS, '/reviews', array(
-			array( 'methods' => WP_REST_Server::READABLE, 'callback' => array( __CLASS__, 'product_reviews' ), 'permission_callback' => $public ),
+			array( 'methods' => WP_REST_Server::READABLE, 'callback' => array( __CLASS__, 'product_reviews' ), 'permission_callback' => $public, 'args' => array( 'product' => array( 'sanitize_callback' => 'absint' ), 'page' => array( 'default' => 1, 'sanitize_callback' => 'absint' ), 'per_page' => array( 'default' => 10, 'sanitize_callback' => 'absint' ) ) ),
 			array( 'methods' => WP_REST_Server::CREATABLE, 'callback' => array( __CLASS__, 'submit_product_review' ), 'permission_callback' => $public ),
 		) );
 		register_rest_route( self::REST_NS, '/governorates', array( 'methods' => WP_REST_Server::READABLE, 'callback' => array( __CLASS__, 'governorates' ), 'permission_callback' => $public ) );
@@ -56,8 +56,11 @@ final class Rovanda_Storefront_API {
 		if ( ! $product_id || 'product' !== get_post_type( $product_id ) ) {
 			return self::error( 'rovanda_invalid_product', __( 'A valid product is required.', 'rovanda-storefront-api' ), 400 );
 		}
-		$comments = get_comments( array( 'post_id' => $product_id, 'status' => 'approve', 'type' => 'review', 'orderby' => 'comment_date_gmt', 'order' => 'DESC', 'number' => 100 ) );
-		return array_map( function ( $comment ) {
+		$page = max( 1, absint( $request->get_param( 'page' ) ) );
+		$per_page = min( 100, max( 1, absint( $request->get_param( 'per_page' ) ) ) );
+		$total = (int) get_comments( array( 'post_id' => $product_id, 'status' => 'approve', 'type' => 'review', 'count' => true ) );
+		$comments = get_comments( array( 'post_id' => $product_id, 'status' => 'approve', 'type' => 'review', 'orderby' => 'comment_date_gmt', 'order' => 'DESC', 'number' => $per_page, 'offset' => ( $page - 1 ) * $per_page ) );
+		$reviews = array_map( function ( $comment ) {
 			$verified = function_exists( 'wc_review_is_from_verified_owner' ) && wc_review_is_from_verified_owner( $comment->comment_ID );
 			return array(
 				'id' => (string) $comment->comment_ID,
@@ -68,6 +71,9 @@ final class Rovanda_Storefront_API {
 				'verified' => (bool) $verified,
 			);
 		}, $comments );
+		$response = new WP_REST_Response( $reviews );
+		$response->header( 'X-WP-Total', (string) $total );
+		return $response;
 	}
 
 	public static function submit_product_review( WP_REST_Request $request ) {
@@ -97,6 +103,9 @@ final class Rovanda_Storefront_API {
 			return self::error( 'rovanda_review_failed', __( 'The review could not be submitted. Please try again.', 'rovanda-storefront-api' ), 400 );
 		}
 		update_comment_meta( $comment_id, 'rating', $rating );
+		if ( class_exists( 'WC_Comments' ) && method_exists( 'WC_Comments', 'clear_transients' ) ) {
+			WC_Comments::clear_transients( $product_id );
+		}
 		$comment = get_comment( $comment_id );
 		return new WP_REST_Response( array(
 			'id' => (string) $comment_id,
@@ -628,7 +637,7 @@ final class Rovanda_Storefront_API {
 		header( 'Access-Control-Allow-Credentials: true' );
 		header( 'Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS' );
 		header( 'Access-Control-Allow-Headers: Content-Type, X-WP-Nonce, Nonce, Cart-Token' );
-		header( 'Access-Control-Expose-Headers: X-WP-Nonce, Nonce, Cart-Token' );
+		header( 'Access-Control-Expose-Headers: X-WP-Nonce, Nonce, Cart-Token, X-WP-Total' );
 		header( 'Vary: Origin', false );
 		return $served;
 	}
