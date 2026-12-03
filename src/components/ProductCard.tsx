@@ -5,16 +5,15 @@ import { useRouter } from '../context/router-state'
 import { useStore } from '../context/store-state'
 import { useCopy } from '../i18n'
 import { money } from '../utils'
-import { fetchProductVariations, fetchVariationPrices, type StoreVariation } from '../data/wordpressCommerce'
+import { fetchProductVariations, type StoreVariation } from '../data/wordpressCommerce'
 
 export function ProductCard({ product }: { product: Product }) {
-  const { language, addToCart, notify, wishlistIds, toggleWishlist } = useStore()
   const store = useStore()
+  const { language, addToCart, notify, wishlistIds, toggleWishlist } = store
   const { navigate } = useRouter()
   const [imageLoaded, setImageLoaded] = useState(false)
   const [lowResolutionImage, setLowResolutionImage] = useState(false)
   const [selectedSize, setSelectedSize] = useState('')
-  const [variationPrice, setVariationPrice] = useState<{ label: string; price: number } | null>(null)
   const [variationResult, setVariationResult] = useState<{ key: string; options: StoreVariation[]; failed: boolean } | null>(null)
   const t = useCopy(language)
   const variationKey = `${product.id}:${language}`
@@ -29,19 +28,11 @@ export function ProductCard({ product }: { product: Product }) {
     return () => { active = false }
   }, [product.id, storeProductId, product.requiresOptions, language, variationKey])
   const currentVariationResult = variationResult?.key === variationKey ? variationResult : null
-  const sizes = product.requiresOptions ? currentVariationResult?.options ?? [] : product.sizes ?? []
-  const selectedOption = sizes.find((option) => option.label === selectedSize)
-  const needsOption = Boolean(product.requiresOptions || sizes.length > 0)
-  useEffect(() => {
-    if (!selectedOption?.variationId) return
-    let active = true
-    fetchVariationPrices([selectedOption]).then((options) => {
-      if (active) setVariationPrice({ label: selectedOption.label, price: options[0]?.price ?? selectedOption.price })
-    })
-    return () => { active = false }
-  }, [selectedOption])
+  const sizes = currentVariationResult?.options ?? []
+  const selectedOption = sizes.find((option) => String(option.variationId) === selectedSize)
+  const needsOption = Boolean(product.requiresOptions)
   const unitPrice = selectedOption
-    ? variationPrice?.label === selectedOption.label ? variationPrice.price : selectedOption.price
+    ? selectedOption.price
     : needsOption ? undefined : (product.localizedPrices?.[language] ?? product.price)
   const displayPrice = unitPrice ?? (needsOption ? sizes.filter((option) => option.available !== false).reduce<number | undefined>((lowest, option) => lowest === undefined || option.price < lowest ? option.price : lowest, undefined) : undefined)
   const available = selectedOption?.available ?? product.available !== false
@@ -55,10 +46,10 @@ export function ProductCard({ product }: { product: Product }) {
     {language === 'ar' && product.languageAvailability?.ar === false && <small className="translation-note" dir="rtl">الترجمة العربية غير متاحة لهذا المنتج.</small>}
     <p className="product-subtitle">{product.subtitle[language]}</p>
     {!product.requiresOptions && product.size[language] && <p className="product-size-note">{language === 'en' ? 'Size' : 'المقاس'}: {product.size[language]}</p>}
-    {needsOption && sizes.length > 0 && <label className="product-size-picker"><span>{language === 'en' ? 'Size and price' : 'المقاس والسعر'}</span><select value={selectedSize} onChange={(event) => setSelectedSize(event.target.value)}><option value="">{language === 'en' ? 'Select a size' : 'اختاري المقاس'}</option>{sizes.map((option) => <option key={option.variationId ?? option.label} value={option.label} disabled={option.available === false}>{option.label} · {money(option.price, language)}{option.available === false ? (language === 'en' ? ' · Out of stock' : ' · غير متوفر') : ''}</option>)}</select></label>}
+    {needsOption && sizes.length > 0 && <label className="product-size-picker"><span>{language === 'en' ? 'Size and price' : 'المقاس والسعر'}</span><select value={selectedSize} onChange={(event) => setSelectedSize(event.target.value)}><option value="">{language === 'en' ? 'Select a size' : 'اختاري المقاس'}</option>{sizes.map((option) => <option key={option.variationId} value={String(option.variationId)} disabled={option.available === false}>{option.label} · {option.regularPrice && option.regularPrice > option.price ? `${money(option.price, language)} (${money(option.regularPrice, language)})` : money(option.price, language)}{option.available === false ? (language === 'en' ? ' · Out of stock' : ' · غير متوفر') : ''}</option>)}</select></label>}
     {product.requiresOptions && currentVariationResult?.failed && <small className="product-size-note">{language === 'en' ? 'Sizes unavailable' : 'المقاسات غير متاحة الآن'}</small>}
     {product.requiresOptions && !currentVariationResult && <small className="product-size-note">{language === 'en' ? 'Loading sizes and prices…' : 'جاري تحميل المقاسات والأسعار…'}</small>}
-    <div className="product-prices"><strong>{displayPrice === undefined ? (language === 'en' ? 'Price unavailable' : 'السعر غير متاح') : money(displayPrice, language)}</strong>{product.oldPrice && !needsOption && <del>{money(product.oldPrice, language)}</del>}</div>
+    <div className="product-prices"><strong>{displayPrice === undefined ? (language === 'en' ? 'Price unavailable' : 'السعر غير متاح') : needsOption && !selectedOption ? `${t('from')} ${money(displayPrice, language)}` : money(displayPrice, language)}</strong>{selectedOption?.regularPrice && selectedOption.regularPrice > selectedOption.price ? <del>{money(selectedOption.regularPrice, language)}</del> : product.oldPrice && !needsOption && <del>{money(product.oldPrice, language)}</del>}</div>
     {!available && <small className="product-size-note" role="status">{t('outOfStock')}</small>}
     <div className="product-card-actions"><button type="button" className="outline-add" onClick={add} disabled={!available || needsOption && !selectedOption}>{t('add')} <span>＋</span></button><button type="button" className="dark-button product-card-buy-now" onClick={buyNow} disabled={!available || needsOption && !selectedOption}>{t('buyNow')}</button></div>
   </article>

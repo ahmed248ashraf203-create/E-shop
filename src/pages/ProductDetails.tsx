@@ -49,10 +49,10 @@ export function ProductDetails() {
   const isVariable = Boolean(product.requiresOptions)
   const variationState = variationResult?.key === variationKey ? variationResult : null
   const sizes = isVariable ? variationState?.options ?? [] : []
-  const selectedOption = sizes.find((option) => option.label === size) ?? (isVariable ? undefined : { label: product.size[store.language], price: product.localizedPrices?.[store.language] ?? product.price, variationId: undefined, variation: undefined, available: product.available !== false, stockQuantity: product.stockQuantity })
+  const selectedOption = sizes.find((option) => String(option.variationId) === size) ?? (isVariable ? undefined : { label: product.size[store.language], price: product.localizedPrices?.[store.language] ?? product.price, variationId: undefined, variation: undefined, available: product.available !== false, stockQuantity: product.stockQuantity, regularPrice: product.oldPrice })
   const canPurchase = Boolean(selectedOption?.available) && (store.language !== 'ar' || product.languageAvailability?.ar !== false)
   const stockLimit = selectedOption?.stockQuantity
-  const displayPrice = selectedOption?.price ?? product.price
+  const displayPrice = selectedOption?.price ?? sizes.filter((option) => option.available).reduce<number | undefined>((lowest, option) => lowest === undefined || option.price < lowest ? option.price : lowest, undefined) ?? product.price
   const productName = localizedText(product.name, store.language)
   const productSubtitle = localizedText(product.subtitle, store.language)
   const productDescription = localizedText(product.description, store.language)

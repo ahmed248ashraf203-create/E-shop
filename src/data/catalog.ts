@@ -21,7 +21,6 @@ export type Product = {
   color: string
   material: string
   size: Localized
-  sizes?: { label: string; price: number; variationId?: number; available?: boolean; variation?: { attribute: string; value: string }[] }[]
   rating: number
   tag?: Localized
   bundle?: boolean

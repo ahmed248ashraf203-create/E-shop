@@ -157,6 +157,7 @@ export type StoreVariation = {
   variationId: number;
   label: string;
   price: number;
+  regularPrice?: number;
   available: boolean;
   stockQuantity?: number;
   variation: { attribute: string; value: string }[];
@@ -178,7 +179,7 @@ export function fetchProductVariations(productId: string, language: "en" | "ar")
     const variations = await response.json() as {
       id: number;
       attributes?: { name?: string; attribute?: string; value?: string; option?: string }[];
-      prices?: { price?: string; currency_minor_unit?: number };
+      prices?: { price?: string; regular_price?: string; currency_minor_unit?: number };
       is_in_stock?: boolean;
       stock_status?: string;
       stock_quantity?: number | null;
@@ -192,9 +193,11 @@ export function fetchProductVariations(productId: string, language: "en" | "ar")
       if (!attrs.length) return [];
       const rawPrice = Number(item.prices?.price);
       const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : 0;
-      const sizeAttr = attrs.find((attr) => /size|length/i.test(attr.attribute));
+      const sizeAttr = attrs.find((attr) => /size|length|pa_size|المقاس|الطول|العرض/i.test(attr.attribute));
       const label = attrs.length > 1 ? attrs.map((attr) => attr.value).join(" / ") : sizeAttr?.value ?? attrs[0].value;
-      return [{ variationId: item.id, label, price, available: item.is_in_stock ?? item.stock_status !== "outofstock", ...(typeof item.stock_quantity === 'number' ? { stockQuantity: item.stock_quantity } : {}), variation: attrs }];
+      const rawRegularPrice = Number(item.prices?.regular_price);
+      const regularPrice = Number.isFinite(rawRegularPrice) && rawRegularPrice > 0 ? rawRegularPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : undefined;
+      return [{ variationId: item.id, label, price, ...(regularPrice ? { regularPrice } : {}), available: item.is_in_stock ?? item.stock_status !== "outofstock", ...(typeof item.stock_quantity === 'number' ? { stockQuantity: item.stock_quantity } : {}), variation: attrs }];
     });
     const pricedOptions = await fetchVariationPrices(options);
     return pricedOptions.filter((option) => Number.isFinite(option.price) && option.price > 0);
@@ -211,6 +214,7 @@ export async function fetchVariationPrices<
   return Promise.all(
     sizes.map(async (size) => {
       if (!size.variationId) return size;
+      if (Number.isFinite(size.price) && size.price > 0) return size;
       const cached = variationPriceCache.get(size.variationId);
       if (cached !== undefined) return { ...size, price: cached };
       try {
@@ -220,14 +224,16 @@ export async function fetchVariationPrices<
         );
         if (!response.ok) return size;
         const variation = (await response.json()) as {
-          prices?: { price?: string; currency_minor_unit?: number };
+          prices?: { price?: string; regular_price?: string; currency_minor_unit?: number };
         };
         const rawPrice = Number(variation.prices?.price);
         if (!Number.isFinite(rawPrice)) return size;
         const price =
           rawPrice / 10 ** (variation.prices?.currency_minor_unit ?? 2);
         variationPriceCache.set(size.variationId, price);
-        return { ...size, price };
+        const rawRegularPrice = Number(variation.prices?.regular_price);
+        const regularPrice = Number.isFinite(rawRegularPrice) && rawRegularPrice > 0 ? rawRegularPrice / 10 ** (variation.prices?.currency_minor_unit ?? 2) : undefined;
+        return { ...size, price, ...(regularPrice ? { regularPrice } : {}) };
       } catch {
         return size;
       }

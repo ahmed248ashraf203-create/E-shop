@@ -3,8 +3,7 @@ import { isBuildSetCategory, type Category, type Product, type Localized } from 
 export type HeroSlide = { image: string; title: Localized; copy: Localized; eyebrow: Localized; href: string; buttonText?: Localized }
 type WpCategoryImage = string | { src?: string; source_url?: string; thumbnail?: string; url?: string } | null
 type WpCategory = { id: number; name: string; slug: string; parent: number; count: number; image?: WpCategoryImage; lang?: string; translations?: Record<string, number> }
-type WpVariation = { id: number; attributes?: { name?: string; attribute?: string; value?: string; option?: string }[]; prices?: { price: string; currency_minor_unit: number }; price?: string }
-type WpProduct = { id: number; name: string; slug: string; sku?: string; type?: string; has_options?: boolean; description: string; short_description: string; prices?: { price: string; regular_price: string; currency_minor_unit: number }; price: string; regular_price: string; images?: { src: string; alt?: string }[]; categories?: { id: number; name: string; slug: string }[]; average_rating?: string; review_count?: number; on_sale?: boolean; is_in_stock?: boolean; stock_status?: string; stock_quantity?: number | null; attributes?: { name: string; options?: string[]; terms?: { name: string; slug: string }[] }[]; variations?: WpVariation[]; permalink?: string }
+type WpProduct = { id: number; name: string; slug: string; sku?: string; type?: string; has_options?: boolean; description: string; short_description: string; prices?: { price: string; regular_price: string; currency_minor_unit: number }; price: string; regular_price: string; images?: { src: string; alt?: string }[]; categories?: { id: number; name: string; slug: string }[]; average_rating?: string; review_count?: number; on_sale?: boolean; is_in_stock?: boolean; stock_status?: string; stock_quantity?: number | null; attributes?: { name: string; options?: string[]; terms?: { name: string; slug: string }[] }[]; permalink?: string }
 type WpProductTerms = { id: number; product_cat?: number[]; lang?: string; translations?: Record<string, number> }
 const base = (import.meta.env.VITE_WP_URL as string | undefined)?.replace(/\/$/, '')
 const api = base ? `${base}/wc/store/v1` : ''
@@ -67,21 +66,6 @@ async function loadCatalog(language: 'en' | 'ar' = 'en') {
     const divisor = 10 ** (product.prices?.currency_minor_unit ?? 2)
     const currentPrice = product.prices ? money(product.prices.price) / divisor : money(product.price)
     const regularPrice = product.prices ? money(product.prices.regular_price) / divisor : money(product.regular_price)
-    const sizes = (product.variations ?? []).flatMap((variation) => {
-      const variationAttributes = (variation.attributes ?? []).flatMap((attribute) => {
-        const name = attribute.attribute ?? attribute.name ?? ''
-        const value = attribute.value ?? attribute.option ?? ''
-        return name && value ? [{ attribute: name, value: text(value) }] : []
-      })
-      if (!variationAttributes.length) return []
-      const sizeAttribute = variationAttributes.find((attribute) => /size|length/i.test(attribute.attribute))
-      const label = sizeAttribute?.value ?? variationAttributes.map((attribute) => attribute.value).join(' / ')
-      const rawPrice = variation.prices?.price ?? variation.price
-      if (!rawPrice) return []
-      const price = money(rawPrice) / (variation.prices ? 10 ** variation.prices.currency_minor_unit : 1)
-      if (!Number.isFinite(price) || price <= 0) return []
-      return [{ label, price, variationId: variation.id, variation: variationAttributes }]
-    })
     const description = text(product.description || product.short_description || product.name)
     return {
       id: String(product.id), localizedIds: { en: String(translationIds?.en ?? product.id), ...(translationIds?.ar ? { ar: String(translationIds.ar) } : {}) }, localizedPrices: { en: currentPrice }, slug: product.slug, ...(product.sku ? { sku: product.sku } : {}), name: english(text(product.name)), subtitle: english(text(product.short_description) || text(category?.name || '')), description: english(description),
@@ -90,7 +74,7 @@ async function loadCatalog(language: 'en' | 'ar' = 'en') {
       galleryImages: [...new Set((product.images ?? []).map((image) => image.src).filter(Boolean))],
       categorySlugs: productCategories.map((item) => item.slug),
       material: attributeValue(/material|fabric/i), size: english(text(attributeValue(/size/i))),
-      ...(sizes.length ? { sizes } : {}), ...(product.has_options || product.type === 'variable' ? { requiresOptions: true } : {}),
+      ...(product.has_options || product.type === 'variable' ? { requiresOptions: true } : {}),
       available: product.is_in_stock ?? product.stock_status !== 'outofstock',
       ...(typeof product.stock_quantity === 'number' ? { stockQuantity: product.stock_quantity } : {}),
       rating: money(product.average_rating || '0'), ...(product.on_sale ? { tag: { en: 'Sale', ar: 'خصم' } } : {}),
