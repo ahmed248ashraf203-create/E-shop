@@ -181,17 +181,21 @@ export function fetchProductVariations(productId: string, language: "en" | "ar")
       is_in_stock?: boolean;
       stock_status?: string;
     }[];
-    return variations.flatMap((item) => {
+    const options = variations.flatMap((item) => {
       const attrs = (item.attributes ?? []).flatMap((attr) => {
         const attribute = attr.attribute ?? attr.name ?? "";
         const value = attr.value ?? attr.option ?? "";
         return attribute && value ? [{ attribute, value }] : [];
       });
+      if (!attrs.length) return [];
       const rawPrice = Number(item.prices?.price);
-      if (!attrs.length || !Number.isFinite(rawPrice) || rawPrice <= 0) return [];
+      const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : 0;
       const sizeAttr = attrs.find((attr) => /size|length/i.test(attr.attribute));
-      return [{ variationId: item.id, label: sizeAttr?.value ?? attrs.map((attr) => attr.value).join(" / "), price: rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2), available: item.is_in_stock ?? item.stock_status !== "outofstock", variation: attrs }];
+      const label = attrs.length > 1 ? attrs.map((attr) => attr.value).join(" / ") : sizeAttr?.value ?? attrs[0].value;
+      return [{ variationId: item.id, label, price, available: item.is_in_stock ?? item.stock_status !== "outofstock", variation: attrs }];
     });
+    const pricedOptions = await fetchVariationPrices(options);
+    return pricedOptions.filter((option) => Number.isFinite(option.price) && option.price > 0);
   })();
   productVariationCache.set(key, request);
   request.catch(() => productVariationCache.delete(key));
