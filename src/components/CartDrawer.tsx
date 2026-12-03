@@ -52,7 +52,7 @@ export function CartDrawer() {
             ×
           </button>
         </header>
-        <div className="drawer-shipping"><div><span>↗</span><p>{store.language === "en" ? "Delivery is calculated for your governorate at checkout." : "هنحسب التوصيل حسب محافظتك في صفحة إتمام الطلب."}</p></div></div>
+        <div className="drawer-shipping"><div><span>↗</span><p>{t('inlineText002')}</p></div></div>
         {store.cart.length === 0 ? (
           <div className="drawer-empty">
             <span>□</span>
@@ -70,7 +70,7 @@ export function CartDrawer() {
                 if (!product) return (
                   <article className="drawer-item drawer-item-unavailable" key={`${item.productId}-unavailable-${index}`}>
                     <div className="drawer-item-image drawer-item-image-placeholder" aria-hidden="true">□</div>
-                    <div className="drawer-item-copy"><b className="drawer-item-name">{store.language === "en" ? "Product unavailable" : "المنتج غير متاح"}</b><small>{item.variant || item.productId}</small><div className="quantity-control"><button type="button" aria-label={t("decrease")} onClick={() => store.changeQuantity(item.productId, item.quantity - 1, item.variant, item.variantId)}>−</button><span>{item.quantity}</span><button type="button" aria-label={t("increase")} onClick={() => store.changeQuantity(item.productId, item.quantity + 1, item.variant, item.variantId)}>+</button></div></div>
+                    <div className="drawer-item-copy"><b className="drawer-item-name">{t('inlineText003')}</b><small>{item.variant || item.productId}</small><div className="quantity-control"><button type="button" aria-label={t("decrease")} onClick={() => store.changeQuantity(item.productId, item.quantity - 1, item.variant, item.variantId)}>−</button><span>{item.quantity}</span><button type="button" aria-label={t("increase")} onClick={() => store.changeQuantity(item.productId, item.quantity + 1, item.variant, item.variantId)}>+</button></div></div>
                     <div className="drawer-item-price"><b>—</b><button type="button" onClick={() => store.removeFromCart(item.productId, item.variant, item.variantId)}>{t("remove")}</button></div>
                   </article>
                 );
@@ -177,16 +177,14 @@ export function CartDrawer() {
               {appliedCoupon && couponDiscount > 0 && <div className="drawer-coupon-saving"><span>{store.language === "en" ? `Coupon · ${appliedCoupon}${couponPercent ? ` · ${couponPercent}%` : ''}` : `كوبون · ${appliedCoupon}${couponPercent ? ` · ${couponPercent}٪` : ''}`}</span><b>− {money(couponDiscount, store.language)}</b></div>}
               <div className="drawer-shipping-line">
                 <span>{t("deliveryFee")}</span>
-                <b>{store.language === "en" ? "Calculated at checkout" : "يُحسب عند إتمام الطلب"}</b>
+                <b>{t('inlineText004')}</b>
               </div>
               <div className="drawer-total">
                 <span>{t("total")}</span>
                 <b>{money(total, store.language)}</b>
               </div>
               <p>
-                {store.language === "en"
-                  ? "Delivery is calculated by governorate at checkout."
-                  : "التوصيل يُحسب حسب المحافظة في صفحة إتمام الطلب."}
+                {t('inlineText005')}
               </p>
               <div className="drawer-actions">
                 <Link to="/cart" className="drawer-view-cart" onClick={close}>

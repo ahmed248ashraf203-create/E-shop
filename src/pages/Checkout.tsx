@@ -37,11 +37,11 @@ export function Checkout() {
 
   useEffect(() => {
     let active = true
-    fetchGovernorates().then((items) => { if (active) { setGovernorates(items); setAccountApiReady(true) } }).catch((reason: unknown) => {
-      if (active) setGovernoratesError(reason instanceof Error ? reason.message : 'Could not load governorates from WordPress.')
+    fetchGovernorates().then((items) => { if (active) { setGovernorates(items); setAccountApiReady(true) } }).catch(() => {
+      if (active) setGovernoratesError(t('governoratesLoadError'))
     })
     return () => { active = false }
-  }, [])
+  }, [t])
 
   const update = (key: keyof Fields, value: string) => setFields((current) => ({ ...current, [key]: value }))
   const address = (state = fields.state): StoreAddress => ({
@@ -87,8 +87,8 @@ export function Checkout() {
         setServerDiscount(summary.discount)
         setServerDiscountPercent(summary.percent)
       }
-    } catch (reason) {
-      if (sequence === quoteSequence.current) setError(reason instanceof Error ? reason.message : 'Could not retrieve delivery rates for this governorate.')
+    } catch {
+      if (sequence === quoteSequence.current) setError(t('deliveryOptionsError'))
     } finally {
       if (sequence === quoteSequence.current) setBusy(false)
     }
@@ -97,7 +97,7 @@ export function Checkout() {
   const typeGovernorate = (value: string) => {
     setGovernorateQuery(value)
     if (governorates.length) {
-      const match = governorates.find((item) => item.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.name_ar?.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.code.toLocaleLowerCase() === value.trim().toLocaleLowerCase())
+      const match = governorates.find((item) => item.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase() || item.code.toLocaleLowerCase() === value.trim().toLocaleLowerCase())
       if (!match) {
         quoteSequence.current += 1
         setFields((current) => ({ ...current, state: '' }))
@@ -128,8 +128,8 @@ export function Checkout() {
       setServerSubtotal(summary.subtotal || null)
       setServerDiscount(summary.discount)
       setServerDiscountPercent(summary.percent)
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not select this delivery option.')
+    } catch {
+      setError(t('selectDeliveryError'))
     } finally {
       setBusy(false)
     }
@@ -138,7 +138,7 @@ export function Checkout() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (governorates.length && !fields.state) {
-      setError(store.language === 'en' ? 'Choose a governorate from the suggestions.' : 'اختاري المحافظة من الاقتراحات.')
+      setError(t('inlineText081'))
       return
     }
     setBusy(true)
@@ -147,8 +147,8 @@ export function Checkout() {
       const order = await placeStoreOrder(store.cart, address(), fields.note.trim(), selectedRate ?? undefined, couponCode)
       setPlaced({ number: String(order.order_id), guest: !getCustomerToken() })
       store.clearCart()
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not place the order. Please check your details and try again.')
+    } catch {
+      setError(t('orderSubmitError'))
     } finally {
       setBusy(false)
     }
@@ -164,32 +164,32 @@ export function Checkout() {
 
   return <main className="checkout-page section-wrap">
     <div className="breadcrumbs"><Link to="/cart">{t('cart')}</Link><span>/</span><b>{t('checkout')}</b></div>
-    <div className="checkout-heading"><div><p className="eyebrow">{store.language === 'en' ? 'Guest checkout is welcome' : 'يمكنك إتمام الطلب كضيف'}</p><h1>{t('checkout')}</h1></div><div className="checkout-steps"><span>01 · {t('cart')}</span><b>02 · {t('shippingAddress')}</b><span>03 · {store.language === 'en' ? 'Complete' : 'التأكيد'}</span></div></div>
+    <div className="checkout-heading"><div><p className="eyebrow">{t('inlineText082')}</p><h1>{t('checkout')}</h1></div><div className="checkout-steps"><span>01 · {t('cart')}</span><b>02 · {t('shippingAddress')}</b><span>03 · {t('inlineText083')}</span></div></div>
     <div className="checkout-layout">
       <form className="checkout-form" onSubmit={submit}>
         <section className="checkout-section"><h2><i>01</i>{t('contactInfo')}</h2><div className="form-grid">
           <label>{t('firstName')} *<input required autoComplete="given-name" value={fields.first_name} onChange={(event) => update('first_name', event.target.value)}/></label>
           <label>{t('lastName')} *<input required autoComplete="family-name" value={fields.last_name} onChange={(event) => update('last_name', event.target.value)}/></label>
-          <label>{t('email')} <span className="optional-label">({accountApiReady ? (store.language === 'en' ? 'optional' : 'اختياري') : (store.language === 'en' ? 'required until the WordPress extension is active' : 'مطلوب لحين تفعيل إضافة ووردبريس')})</span><input type="email" required={!accountApiReady} autoComplete="email" value={fields.email} onChange={(event) => update('email', event.target.value)}/></label>
+          <label>{t('email')} <span className="optional-label">({accountApiReady ? (t('inlineText084')) : (t('inlineText085'))})</span><input type="email" required={!accountApiReady} autoComplete="email" value={fields.email} onChange={(event) => update('email', event.target.value)}/></label>
           <label>{t('phone')} *<input type="tel" required autoComplete="tel" value={fields.phone} onChange={(event) => update('phone', event.target.value)}/></label>
-          <label>{store.language === 'en' ? 'Backup phone (optional)' : 'رقم هاتف احتياطي (اختياري)'}<input type="tel" autoComplete="tel-national" value={fields.phone_secondary} onChange={(event) => update('phone_secondary', event.target.value)}/></label>
+          <label>{t('inlineText086')}<input type="tel" autoComplete="tel-national" value={fields.phone_secondary} onChange={(event) => update('phone_secondary', event.target.value)}/></label>
         </div></section>
         <section className="checkout-section"><h2><i>02</i>{t('shippingAddress')}</h2><div className="form-grid">
           <label className="span-two">{t('address')} *<input required autoComplete="street-address" value={fields.address_1} onChange={(event) => update('address_1', event.target.value)}/></label>
           <label className="span-two">{t('apartment')}<input value={fields.address_2} onChange={(event) => update('address_2', event.target.value)}/></label>
-          <label>{t('governorate')} *{governorates.length ? <input list="wp-governorates" required autoComplete="address-level1" value={governorateQuery} onChange={(event) => typeGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Start typing a governorate' : 'اكتبي اسم المحافظة'}/> : <input required autoComplete="address-level1" value={fields.state} onChange={(event) => update('state', event.target.value)} onBlur={(event) => void onGovernorate(event.target.value)} placeholder={store.language === 'en' ? 'Governorate' : 'المحافظة'}/ >}{governorates.length > 0 && <datalist id="wp-governorates">{governorates.map((item) => <option key={item.code} value={store.language === 'ar' ? item.name_ar ?? item.name : item.name} label={item.code}/>)}</datalist>}</label>
+          <label>{t('governorate')} *{governorates.length ? <input list="wp-governorates" required autoComplete="address-level1" value={governorateQuery} onChange={(event) => typeGovernorate(event.target.value)} placeholder={t('inlineText087')}/> : <input required autoComplete="address-level1" value={fields.state} onChange={(event) => update('state', event.target.value)} onBlur={(event) => void onGovernorate(event.target.value)} placeholder={t('inlineText088')}/ >}{governorates.length > 0 && <datalist id="wp-governorates">{governorates.map((item) => <option key={item.code} value={item.name} label={item.code}/>)}</datalist>}</label>
           <label>{t('city')} *<input required autoComplete="address-level2" value={fields.city} onChange={(event) => update('city', event.target.value)}/></label>
-          <label>{store.language === 'en' ? 'Postal code (optional)' : 'الرمز البريدي (اختياري)'}<input autoComplete="postal-code" value={fields.postcode} onChange={(event) => update('postcode', event.target.value)}/></label>
+          <label>{t('inlineText089')}<input autoComplete="postal-code" value={fields.postcode} onChange={(event) => update('postcode', event.target.value)}/></label>
           <label className="span-two">{t('notes')}<textarea rows={3} value={fields.note} onChange={(event) => update('note', event.target.value)}/></label>
         </div>
-        {governoratesError && <p className="form-message form-message-warning">{store.language === 'en' ? 'Governorate suggestions need the Rovanda WordPress API extension. You can still enter the governorate manually.' : 'اقتراحات المحافظات تحتاج تفعيل إضافة API روفاندا على ووردبريس. يمكنك كتابة المحافظة يدويًا.'}</p>}
-        {fields.state && <div className="shipping-options"><h3>{store.language === 'en' ? 'Delivery options for this governorate' : 'خيارات التوصيل للمحافظة'}</h3>{busy && !rates.length && <p>{store.language === 'en' ? 'Checking available delivery rates…' : 'جارٍ التحقق من أسعار التوصيل…'}</p>}{rates.length > 0 ? rates.map((rate) => <label className={'payment-choice ' + (selectedRate?.rate_id === rate.rate_id ? 'chosen' : '')} key={rate.package_id + ':' + rate.rate_id}><input type="radio" checked={selectedRate?.rate_id === rate.rate_id} onChange={() => void chooseRate(rate)}/><span><b>{rate.name}</b><small>{money(fromMinor(rate.price, rate.currency_minor_unit), store.language)}</small></span><i/></label>) : !busy && !governoratesError && <p>{store.language === 'en' ? 'WooCommerce has no delivery method for this governorate yet.' : 'لا توجد طريقة توصيل مفعلة لهذه المحافظة في إعدادات WooCommerce.'}</p>}</div>}
+        {governoratesError && <p className="form-message form-message-warning">{t('inlineText090')}</p>}
+        {fields.state && <div className="shipping-options"><h3>{t('inlineText091')}</h3>{busy && !rates.length && <p>{t('inlineText092')}</p>}{rates.length > 0 ? rates.map((rate) => <label className={'payment-choice ' + (selectedRate?.rate_id === rate.rate_id ? 'chosen' : '')} key={rate.package_id + ':' + rate.rate_id}><input type="radio" checked={selectedRate?.rate_id === rate.rate_id} onChange={() => void chooseRate(rate)}/><span><b>{rate.name}</b><small>{money(fromMinor(rate.price, rate.currency_minor_unit), store.language)}</small></span><i/></label>) : !busy && !governoratesError && <p>{t('inlineText093')}</p>}</div>}
         </section>
         {error && <p className="form-message form-message-error" role="alert">{error}</p>}
-        <button className="dark-button full-button" disabled={busy || !selectedRate}>{busy ? (store.language === 'en' ? 'Working…' : 'جارٍ التنفيذ…') : t('placeOrder')} →</button>
-        <p className="privacy-note">{store.language === 'en' ? 'You can order without an account. Sign in or register afterward to view your order history.' : 'يمكنك الطلب من غير حساب. سجّلي الدخول أو أنشئي حسابًا بعد الطلب لمتابعة سجل طلباتك.'}</p>
+        <button className="dark-button full-button" disabled={busy || !selectedRate}>{busy ? (t('inlineText094')) : t('placeOrder')} →</button>
+        <p className="privacy-note">{t('inlineText095')}</p>
       </form>
-      <aside className="checkout-summary"><h2>{t('cart')}</h2>{store.cart.map((item, index) => { const product = findCatalogProductById(products, item.productId); if (!product) return <div className="checkout-item checkout-item-unavailable" key={item.productId + '-missing-' + index}><span>{store.language === 'en' ? 'Product unavailable' : 'المنتج غير متاح'}<small>{t('quantity')}: {item.quantity}</small></span></div>; return <div className="checkout-item" key={item.productId + '-' + (item.variant ?? '') + '-' + index}>{product.image ? <img src={product.image} alt="" loading="lazy" decoding="async"/> : <span className="checkout-item-image-placeholder" aria-hidden="true"/>}<span>{product.name[store.language]}{item.variant && <small> · {item.variant}</small>}<small>{t('quantity')}: {item.quantity}</small></span><b>{money((item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price) * item.quantity, store.language)}</b></div>})}<div className="summary-rows"><div><span>{t('subtotal')}</span><b>{money(serverSubtotal ?? store.subtotal, store.language)}</b></div>{serverDiscount > 0 && <div className="saving-row"><span>{serverDiscountPercent ? `${t('discount')} (${serverDiscountPercent}%)` : t('discount')}</span><b>− {money(serverDiscount, store.language)}</b></div>}<div><span>{t('deliveryFee')}</span><b>{selectedRate ? money(fromMinor(selectedRate.price, selectedRate.currency_minor_unit), store.language) : (store.language === 'en' ? 'Choose a governorate' : 'اختاري المحافظة')}</b></div><div className="summary-total"><span>{t('total')}</span><b>{serverTotal !== null ? money(serverTotal, store.language) : money(Math.max(0, (serverSubtotal ?? store.subtotal) + (selectedRate ? fromMinor(selectedRate.price, selectedRate.currency_minor_unit) : 0) - serverDiscount), store.language)}</b></div></div></aside>
+      <aside className="checkout-summary"><h2>{t('cart')}</h2>{store.cart.map((item, index) => { const product = findCatalogProductById(products, item.productId); if (!product) return <div className="checkout-item checkout-item-unavailable" key={item.productId + '-missing-' + index}><span>{t('inlineText096')}<small>{t('quantity')}: {item.quantity}</small></span></div>; return <div className="checkout-item" key={item.productId + '-' + (item.variant ?? '') + '-' + index}>{product.image ? <img src={product.image} alt="" loading="lazy" decoding="async"/> : <span className="checkout-item-image-placeholder" aria-hidden="true"/>}<span>{product.name[store.language]}{item.variant && <small> · {item.variant}</small>}<small>{t('quantity')}: {item.quantity}</small></span><b>{money((item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price) * item.quantity, store.language)}</b></div>})}<div className="summary-rows"><div><span>{t('subtotal')}</span><b>{money(serverSubtotal ?? store.subtotal, store.language)}</b></div>{serverDiscount > 0 && <div className="saving-row"><span>{serverDiscountPercent ? `${t('discount')} (${serverDiscountPercent}%)` : t('discount')}</span><b>− {money(serverDiscount, store.language)}</b></div>}<div><span>{t('deliveryFee')}</span><b>{selectedRate ? money(fromMinor(selectedRate.price, selectedRate.currency_minor_unit), store.language) : (t('inlineText097'))}</b></div><div className="summary-total"><span>{t('total')}</span><b>{serverTotal !== null ? money(serverTotal, store.language) : money(Math.max(0, (serverSubtotal ?? store.subtotal) + (selectedRate ? fromMinor(selectedRate.price, selectedRate.currency_minor_unit) : 0) - serverDiscount), store.language)}</b></div></div></aside>
     </div>
   </main>
 }

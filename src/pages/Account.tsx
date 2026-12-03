@@ -41,13 +41,13 @@ export function Account() {
       setOrders(history)
     }).catch((reason: unknown) => {
       if (!active) return
-      setError(reason instanceof Error ? reason.message : 'Please sign in again.')
+      setError(t('networkError'))
       if (reason instanceof WordPressApiError && [401, 403].includes(reason.status)) {
         void refreshSession().catch(() => undefined)
       }
     })
     return () => { active = false }
-  }, [authStatus, refreshSession, setCustomer])
+  }, [authStatus, refreshSession, setCustomer, t])
 
   const authenticate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -63,30 +63,28 @@ export function Account() {
       if (getGuestOrder()) {
         try {
           await claimGuestOrder(session.customer)
-        } catch (claimError) {
-          setError(claimError instanceof Error ? claimError.message : 'The guest order could not be linked to this account.')
+        } catch {
+          setError(t('networkError'))
         }
       }
       setCustomer(session.customer)
       setPassword('')
       setMessage(registering
-        ? (language === 'en' ? 'Your account was created and you are now signed in.' : 'تم إنشاء حسابك وتسجيل دخولك تلقائيًا.')
-        : (language === 'en' ? 'You are signed in. Your order history is ready.' : 'تم تسجيل الدخول، وطلباتك بقت ظاهرة في حسابك.'))
+        ? (t('inlineText037'))
+        : (t('inlineText038')))
       store.notify(registering
-        ? (language === 'en' ? 'Account created successfully.' : 'تم إنشاء الحساب بنجاح.')
-        : (language === 'en' ? 'Signed in successfully.' : 'تم تسجيل الدخول بنجاح.'))
+        ? (t('inlineText039'))
+        : (t('inlineText040')))
     } catch (reason) {
       const detail = reason instanceof Error ? reason.message : ''
       const apiError = reason instanceof WordPressApiError ? reason : null
       const isDuplicateEmail = apiError?.status === 409 || ['rovanda_email_exists', 'registration-error-email-exists', 'email_exists'].includes(apiError?.code ?? '')
       setEmailAlreadyRegistered(isDuplicateEmail)
       if (isDuplicateEmail) {
-        setError(language === 'en' ? 'This email is already registered. Sign in or reset its password.' : 'البريد الإلكتروني مسجل بالفعل. سجّلي الدخول أو أعيدي تعيين كلمة المرور.')
+        setError(t('inlineText041'))
         return
       }
-      setError(/rest_no_route|no route|404|not configured/i.test(detail)
-        ? (language === 'en' ? 'The WordPress customer API is not active. Install and activate the Rovanda Storefront API extension, then try again.' : 'خدمة حسابات ووردبريس غير مفعّلة. ثبّت وفعّل إضافة Rovanda Storefront API ثم جرّب تاني.')
-        : detail || (language === 'en' ? 'Could not connect to the account service.' : 'تعذّر الاتصال بخدمة الحسابات.'))
+      setError(/rest_no_route|no route|404|not configured/i.test(detail) ? t('accountApiUnavailable') : t('networkError'))
     } finally {
       setBusy(false)
     }
@@ -98,8 +96,8 @@ export function Account() {
     try {
       const result = await accountRequest<{ message: string }>('password-reset', { email })
       setMessage(result.message)
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not request a password reset.')
+    } catch {
+      setError(t('networkError'))
     } finally {
       setBusy(false)
     }
@@ -114,27 +112,27 @@ export function Account() {
     setMessage('')
   }
 
-  const formatDate = (value: string) => value ? new Intl.DateTimeFormat(language === 'en' ? 'en-EG' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : ''
-  const formatPrice = (value: string, currency: string) => new Intl.NumberFormat(language === 'en' ? 'en-EG' : 'ar-EG', { style: 'currency', currency: currency || 'EGP', maximumFractionDigits: 2 }).format(Number(value) || 0)
+  const formatDate = (value: string) => value ? new Intl.DateTimeFormat(t('inlineText042'), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : ''
+  const formatPrice = (value: string, currency: string) => new Intl.NumberFormat(t('inlineText043'), { style: 'currency', currency: currency || 'EGP', maximumFractionDigits: 2 }).format(Number(value) || 0)
 
   if (authStatus === 'initializing') return <main className="account-page section-wrap" aria-busy="true"><div className="account-auth"><div className="skeleton-block"/><div className="skeleton-block"/></div></main>
 
   return <main className="account-page section-wrap">
     <div className="breadcrumbs"><Link to="/">{t('home')}</Link><span>/</span><b>{t('account')}</b></div>
     {authenticated ? <div className="account-profile">
-      <div className="account-profile-heading"><div><p className="eyebrow">ROVANDA · {language === 'en' ? 'YOUR ACCOUNT' : 'حسابك'}</p><h1>{language === 'en' ? 'My account' : 'حسابي'}</h1><p>{customer?.first_name ? (language === 'en' ? 'Welcome back, ' : 'أهلًا بعودتك يا ') + customer.first_name : customer?.email}</p>{error && <p className="form-message form-message-error" role="alert">{error}</p>}{message && <p className="form-message" role="status">{message}</p>}</div><button className="light-button account-logout" onClick={() => void logout()}>{language === 'en' ? 'Sign out' : 'تسجيل الخروج'}</button></div>
-      <section className="account-orders"><div className="account-section-heading"><div><p className="eyebrow">{language === 'en' ? 'YOUR PURCHASES' : 'مشترياتك'}</p><h2>{language === 'en' ? 'Order history' : 'سجل الطلبات'}</h2></div><span>{orders.length} {language === 'en' ? 'orders' : 'طلبات'}</span></div>
-        {orders.length ? <div className="account-order-list">{orders.map((order) => <article className="account-order" key={order.id}><div className="account-order-top"><div><small>{language === 'en' ? 'ORDER' : 'طلب رقم'}</small><h3>#{order.number}</h3></div><span className={'order-status status-' + order.status}>{order.status.replaceAll('-', ' ')}</span></div><div className="account-order-items">{order.items.map((item, index) => <div className="account-order-item" key={order.id + '-' + index}>{item.image?.trim() ? <img src={item.image} alt="" loading="lazy"/> : <span className="account-order-image-placeholder" aria-hidden="true"/>}<span>{item.name}<small>{language === 'en' ? 'Qty' : 'الكمية'} · {item.quantity}</small></span><b>{formatPrice(item.total, order.currency)}</b></div>)}</div><div className="account-order-footer"><span>{formatDate(order.date)}</span><b>{formatPrice(order.total, order.currency)}</b></div></article>)}</div> : <div className="account-empty-orders"><span>✳</span><h3>{language === 'en' ? 'Your next favorite starts here.' : 'طلبك الجاي مستنيكي هنا.'}</h3><p>{language === 'en' ? 'Orders you place while signed in will appear in this space.' : 'الطلبات اللي هتعمليها وإنتِ مسجلة دخول هتظهر هنا.'}</p><Link className="dark-button" to="/collections">{t('continueShopping')} →</Link></div>}
-      <section className="account-details"><div><p className="eyebrow">{language === 'en' ? 'ACCOUNT DETAILS' : 'بيانات الحساب'}</p><h2>{customer?.first_name} {customer?.last_name}</h2><p>{customer?.email}</p>{addresses?.shipping?.address_1 && <p>{addresses.shipping.address_1}{addresses.shipping.address_2 ? ', ' + addresses.shipping.address_2 : ''} · {addresses.shipping.city}</p>}{addresses?.billing?.phone && <p>{addresses.billing.phone}</p>}</div><Link to="/collections" className="light-button">{t('continueShopping')}</Link></section>
+      <div className="account-profile-heading"><div><p className="eyebrow">ROVANDA · {t('inlineText044')}</p><h1>{t('inlineText045')}</h1><p>{customer?.first_name ? (t('inlineText046')) + customer.first_name : customer?.email}</p>{error && <p className="form-message form-message-error" role="alert">{error}</p>}{message && <p className="form-message" role="status">{message}</p>}</div><button className="light-button account-logout" onClick={() => void logout()}>{t('inlineText047')}</button></div>
+      <section className="account-orders"><div className="account-section-heading"><div><p className="eyebrow">{t('inlineText048')}</p><h2>{t('inlineText049')}</h2></div><span>{orders.length} {t('inlineText050')}</span></div>
+        {orders.length ? <div className="account-order-list">{orders.map((order) => <article className="account-order" key={order.id}><div className="account-order-top"><div><small>{t('inlineText051')}</small><h3>#{order.number}</h3></div><span className={'order-status status-' + order.status}>{order.status.replaceAll('-', ' ')}</span></div><div className="account-order-items">{order.items.map((item, index) => <div className="account-order-item" key={order.id + '-' + index}>{item.image?.trim() ? <img src={item.image} alt="" loading="lazy"/> : <span className="account-order-image-placeholder" aria-hidden="true"/>}<span>{item.name}<small>{t('inlineText052')} · {item.quantity}</small></span><b>{formatPrice(item.total, order.currency)}</b></div>)}</div><div className="account-order-footer"><span>{formatDate(order.date)}</span><b>{formatPrice(order.total, order.currency)}</b></div></article>)}</div> : <div className="account-empty-orders"><span>✳</span><h3>{t('inlineText053')}</h3><p>{t('inlineText054')}</p><Link className="dark-button" to="/collections">{t('continueShopping')} →</Link></div>}
+      <section className="account-details"><div><p className="eyebrow">{t('inlineText055')}</p><h2>{customer?.first_name} {customer?.last_name}</h2><p>{customer?.email}</p>{addresses?.shipping?.address_1 && <p>{addresses.shipping.address_1}{addresses.shipping.address_2 ? ', ' + addresses.shipping.address_2 : ''} · {addresses.shipping.city}</p>}{addresses?.billing?.phone && <p>{addresses.billing.phone}</p>}</div><Link to="/collections" className="light-button">{t('continueShopping')}</Link></section>
     </section></div> : <div className="account-auth">
-      <div className="account-auth-copy"><p className="eyebrow">ROVANDA · {language === 'en' ? 'A MORE PERSONAL EXPERIENCE' : 'تجربة أريح وأقرب ليك'}</p><h1>{mode === 'register' ? (language === 'en' ? 'Create your account' : 'اعملي حسابك') : mode === 'reset' ? (language === 'en' ? 'Reset your password' : 'استعادة كلمة المرور') : t('loginTitle')}</h1><p>{mode === 'reset' ? (language === 'en' ? 'We will email a secure reset link if the account exists.' : 'هنبعت لك رابط آمن لإعادة تعيين كلمة المرور لو الحساب موجود.') : language === 'en' ? 'Keep your favorite pieces and order history close.' : 'خلي قطعك المفضلة وطلباتك دايمًا في متناولك.'}</p></div>
+      <div className="account-auth-copy"><p className="eyebrow">ROVANDA · {t('inlineText056')}</p><h1>{mode === 'register' ? (t('inlineText057')) : mode === 'reset' ? (t('inlineText058')) : t('loginTitle')}</h1><p>{mode === 'reset' ? (t('inlineText059')) : t('inlineText060')}</p></div>
       <form className="account-auth-form" onSubmit={mode === 'reset' ? resetPassword : authenticate}>
         {mode === 'register' && <div className="account-name-fields"><label>{t('firstName')}<input required autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)}/></label><label>{t('lastName')}<input required autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)}/></label></div>}
         <label>{t('email')}<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('emailPlaceholder')}/></label>
         {mode !== 'reset' && <label>{t('password')}<input type="password" required minLength={mode === 'register' ? 10 : undefined} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••"/></label>}
-        <button className="dark-button full-button" disabled={busy}>{busy ? (language === 'en' ? 'Please wait…' : 'لحظة واحدة…') : mode === 'register' ? (language === 'en' ? 'Create account' : 'إنشاء حساب') : mode === 'reset' ? (language === 'en' ? 'Send reset link' : 'إرسال رابط الاستعادة') : t('signIn')} →</button>
-        {error && <p className="form-message form-message-error" role="alert">{error}</p>}{emailAlreadyRegistered && <div className="account-auth-links"><button type="button" onClick={() => { setMode('login'); setError(''); setEmailAlreadyRegistered(false) }}>{language === 'en' ? 'Sign in' : 'تسجيل الدخول'}</button><button type="button" onClick={() => { setMode('reset'); setError(''); setEmailAlreadyRegistered(false) }}>{language === 'en' ? 'Forgot password?' : 'نسيت كلمة المرور؟'}</button></div>}{message && <p className="form-message" role="status">{message}</p>}
-        <div className="account-auth-links">{mode === 'login' && <button type="button" onClick={() => { setMode('reset'); setMessage(''); setError('') }}>{language === 'en' ? 'Forgot password?' : 'نسيت كلمة المرور؟'}</button>}{mode !== 'login' && <button type="button" onClick={() => { setMode('login'); setMessage(''); setError('') }}>{language === 'en' ? 'Sign in' : 'تسجيل الدخول'}</button>}{mode !== 'register' && <button type="button" onClick={() => { setMode('register'); setMessage(''); setError('') }}>{language === 'en' ? 'Create an account' : 'إنشاء حساب جديد'}</button>}</div>
+        <button className="dark-button full-button" disabled={busy}>{busy ? (t('inlineText061')) : mode === 'register' ? (t('inlineText062')) : mode === 'reset' ? (t('inlineText063')) : t('signIn')} →</button>
+        {error && <p className="form-message form-message-error" role="alert">{error}</p>}{emailAlreadyRegistered && <div className="account-auth-links"><button type="button" onClick={() => { setMode('login'); setError(''); setEmailAlreadyRegistered(false) }}>{t('inlineText064')}</button><button type="button" onClick={() => { setMode('reset'); setError(''); setEmailAlreadyRegistered(false) }}>{t('inlineText065')}</button></div>}{message && <p className="form-message" role="status">{message}</p>}
+        <div className="account-auth-links">{mode === 'login' && <button type="button" onClick={() => { setMode('reset'); setMessage(''); setError('') }}>{t('inlineText066')}</button>}{mode !== 'login' && <button type="button" onClick={() => { setMode('login'); setMessage(''); setError('') }}>{t('inlineText067')}</button>}{mode !== 'register' && <button type="button" onClick={() => { setMode('register'); setMessage(''); setError('') }}>{t('inlineText068')}</button>}</div>
       </form>
     </div>}
   </main>

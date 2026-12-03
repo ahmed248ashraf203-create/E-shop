@@ -20,10 +20,10 @@ export function BuildSet() {
   return <main className="builder-page section-wrap">
     <header className={`build-catalog-hero ${bannerImage ? 'has-category-image' : ''}`}>
       {bannerImage && <img className="build-catalog-hero-image" src={bannerImage} alt="" fetchPriority="high"/>}
-      <div><p className="eyebrow">{t('builderEyebrow')}</p><h1>{category?.name[language] ?? t('builderTitle')}</h1><p>{language === 'en' ? 'Explore the pieces selected for your set and choose the right size for your space.' : 'اكتشفي القطع المخصصة لطقمك واختاري المقاس المناسب لمساحتك.'}</p></div>
+      <div><p className="eyebrow">{t('builderEyebrow')}</p><h1>{category?.name[language] ?? t('builderTitle')}</h1><p>{t('inlineText069')}</p></div>
       {!bannerImage && <span className="build-catalog-hero-mark" aria-hidden="true">R</span>}
     </header>
-    <div className="build-catalog-heading"><div><p className="eyebrow">{language === 'en' ? 'ROVANDA COLLECTION' : 'مجموعة روفاندا'}</p><h2>{language === 'en' ? 'Pieces in this set' : 'قطع المجموعة'}</h2><p>{buildSetProducts.length} {language === 'en' ? 'pieces available' : 'منتج متاح'}</p></div><Link to="/collections" className="build-catalog-view-all">{language === 'en' ? 'Browse all products' : 'تصفحي كل المنتجات'} <span>↗</span></Link></div>
-    {buildSetProducts.length ? <div className="product-grid build-catalog-grid">{buildSetProducts.map((product) => <ProductCard key={product.id} product={product}/>)}</div> : <div className="empty-state"><h2>{language === 'en' ? 'No set products are available yet.' : 'لا توجد منتجات في هذه المجموعة حاليًا.'}</h2><p>{language === 'en' ? 'Assign products to the Build your set category in WordPress and they will appear here.' : 'أضيفي المنتجات إلى تصنيف Build your set في ووردبريس لتظهر هنا.'}</p><Link className="dark-button" to="/collections">{t('shopAll')}</Link></div>}
+    <div className="build-catalog-heading"><div><p className="eyebrow">{t('inlineText070')}</p><h2>{t('inlineText071')}</h2><p>{buildSetProducts.length} {t('inlineText072')}</p></div><Link to="/collections" className="build-catalog-view-all">{t('inlineText073')} <span>↗</span></Link></div>
+    {buildSetProducts.length ? <div className="product-grid build-catalog-grid">{buildSetProducts.map((product) => <ProductCard key={product.id} product={product}/>)}</div> : <div className="empty-state"><h2>{t('inlineText074')}</h2><p>{t('inlineText075')}</p><Link className="dark-button" to="/collections">{t('shopAll')}</Link></div>}
   </main>
 }

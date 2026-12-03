@@ -60,9 +60,7 @@ function RouteView() {
         ? language === "en"
           ? `Shop ${category.name.en.toLowerCase()} at Rovanda. Thoughtful textures and colors for a warm, balanced home.`
           : `تسوّقي ${category.name.ar} من روفاندا، بخامات وألوان متناسقة لبيت دافي ومريح.`
-        : language === "en"
-          ? "Rovanda brings together rugs, cushions, and curtains in thoughtful textures and colors, making it easy to create a warm, balanced home that feels unmistakably yours."
-          : "روفاندا بتجمع لك سجاد وخدّيات وستاير بخامات وألوان متناسقة، عشان تعملي بيت دافي ومريح يشبه ذوقك.");
+        : t('inlineText001'));
     document.title = pageTitle;
     const setMeta = (
       selector: string,

@@ -16,7 +16,7 @@ export function Home() {
     .filter((category) => !category.parent);
   const t = useCopy(language);
   if (catalog.loading) return <main className="home-page" aria-busy="true"><section className="section-wrap home-loading" role="status" aria-label={language === 'ar' ? 'جارٍ تحميل المنتجات' : 'Loading products'}><div className="category-intro-skeleton"><i/><i/><i/></div><div className="category-skeleton-grid">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-block category-skeleton" key={index}/>)}</div><div className="product-skeleton-heading"><i/><i/></div><ProductGridSkeleton/></section></main>;
-  if (!catalog.products.length && !catalog.categories.length) return <main className="home-page"><section className="section-wrap home-empty-catalog"><div className="empty-state"><span>✳</span><h1>{language === 'en' ? 'The catalog is temporarily unavailable.' : 'الكتالوج غير متاح حاليًا.'}</h1><p>{language === 'en' ? 'We could not load products from WordPress. Please try again.' : 'تعذر تحميل المنتجات من ووردبريس. حاولي مرة أخرى.'}</p><button className="dark-button" type="button" onClick={() => window.location.reload()}>{language === 'en' ? 'Try again' : 'حاولي مرة أخرى'} ↻</button></div></section></main>;
+  if (!catalog.products.length && !catalog.categories.length) return <main className="home-page"><section className="section-wrap home-empty-catalog"><div className="empty-state"><span>✳</span><h1>{t('inlineText112')}</h1><p>{t('inlineText113')}</p><button className="dark-button" type="button" onClick={() => window.location.reload()}>{t('inlineText114')} ↻</button></div></section></main>;
   return (
     <main className="home-page">
       <HeroCarousel />
@@ -64,20 +64,20 @@ export function Home() {
       </section>
       <section className="home-campaign section-wrap" aria-labelledby="campaign-title">
         <div className="campaign-video">
-          <div className="campaign-video-placeholder" role="img" aria-label={language === "en" ? "Rovanda home collection video coming soon" : "فيديو مجموعة روفاندا قريبًا"}>
+          <div className="campaign-video-placeholder" role="img" aria-label={t('inlineText115')}>
             <span aria-hidden="true">▶</span>
             <small>ROVANDA · HOME STORIES</small>
           </div>
           <div className="campaign-copy">
-            <p className="eyebrow">{language === "en" ? "MADE FOR YOUR HOME" : "صُممت لبيتك"}</p>
-            <h2 id="campaign-title">{language === "en" ? "A softer feeling, in every room." : "دفء يكمّل كل ركن."}</h2>
-            <p>{language === "en" ? "Discover textures and colors that make a space feel like yours." : "اكتشفي خامات وألوان تخلي بيتك شبهك."}</p>
+            <p className="eyebrow">{t('inlineText116')}</p>
+            <h2 id="campaign-title">{t('inlineText117')}</h2>
+            <p>{t('inlineText118')}</p>
           </div>
         </div>
         <Link to="/build-your-set" className="build-campaign" style={products.find((item) => item.image)?.image ? { backgroundImage: `linear-gradient(90deg, #20211fc9, #20211f20), url("${products.find((item) => item.image)?.image}")` } : undefined}>
-          <span className="eyebrow">{language === "en" ? "A HOME, PUT TOGETHER" : "تناغم يليق ببيتك"}</span>
-          <strong>{language === "en" ? "Build a set that feels like you." : "كوّني طقمًا يشبه ذوقك."}</strong>
-          <span className="build-campaign-cta">{language === "en" ? "BUILD YOUR SET" : "كوّني طقمك"} ↗</span>
+          <span className="eyebrow">{t('inlineText119')}</span>
+          <strong>{t('inlineText120')}</strong>
+          <span className="build-campaign-cta">{t('inlineText121')} ↗</span>
         </Link>
       </section>
     </main>

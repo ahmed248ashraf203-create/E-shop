@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -32,6 +33,12 @@ const loadCart = (): CartItem[] => {
   } catch {
     return [];
   }
+};
+const sameVariant = (item: CartItem, productId: string, variant?: string, variation?: { attribute: string; value: string }[], variantId?: number) => {
+  if (item.productId !== productId) return false;
+  if (variantId !== undefined && item.variantId !== undefined) return item.variantId === variantId;
+  if (item.variant !== variant) return false;
+  return !item.variation?.length || !variation?.length || JSON.stringify(item.variation) === JSON.stringify(variation);
 };
 export function StoreProvider({
   children,
@@ -128,13 +135,7 @@ export function StoreProvider({
     });
     return () => { active = false; };
   }, [cartContentsKey, cartOpen, products.length]);
-  const sameVariant = (item: CartItem, productId: string, variant?: string, variation?: { attribute: string; value: string }[], variantId?: number) => {
-    if (item.productId !== productId) return false;
-    if (variantId !== undefined && item.variantId !== undefined) return item.variantId === variantId;
-    if (item.variant !== variant) return false;
-    return !item.variation?.length || !variation?.length || JSON.stringify(item.variation) === JSON.stringify(variation);
-  };
-  const addToCart = (productId: string, quantity = 1, discountPercent = 0, variant?: string, variantPrice?: number, variation?: { attribute: string; value: string }[], variantId?: number) => {
+  const addToCart = useCallback((productId: string, quantity = 1, discountPercent = 0, variant?: string, variantPrice?: number, variation?: { attribute: string; value: string }[], variantId?: number) => {
     clearCachedCouponDiscount();
     setVerifiedCartSubtotal(null);
     const normalizedVariant = variant || undefined
@@ -149,8 +150,8 @@ export function StoreProvider({
           )
         : [...items, { productId, quantity, discountPercent, variant: normalizedVariant, variantPrice, variation, variantId }];
     });
-  };
-  const changeQuantity = (
+  }, []);
+  const changeQuantity = useCallback((
     productId: string,
     quantity: number,
     variant?: string,
@@ -165,8 +166,8 @@ export function StoreProvider({
           : item,
       ),
     );
-  };
-  const removeFromCart = (productId: string, variant?: string, variantId?: number) => {
+  }, []);
+  const removeFromCart = useCallback((productId: string, variant?: string, variantId?: number) => {
     clearCachedCouponDiscount();
     setVerifiedCartSubtotal(null);
     setCart((items) =>
@@ -174,9 +175,9 @@ export function StoreProvider({
         (item) => !sameVariant(item, productId, variant, item.variation, variantId),
       ),
     );
-  };
-  const clearCart = () => { clearSavedCoupon(); setVerifiedCartSubtotal(null); setCart([]); };
-  const toggleWishlist = (productId: string) => setWishlistIds((ids) => ids.includes(productId) ? ids.filter((id) => id !== productId) : [...ids, productId]);
+  }, []);
+  const clearCart = useCallback(() => { clearSavedCoupon(); setVerifiedCartSubtotal(null); setCart([]); }, []);
+  const toggleWishlist = useCallback((productId: string) => setWishlistIds((ids) => ids.includes(productId) ? ids.filter((id) => id !== productId) : [...ids, productId]), []);
   const cartCount = cart.reduce((count, item) => count + item.quantity, 0);
   const localSubtotal = cart.reduce(
     (sum, item) =>
