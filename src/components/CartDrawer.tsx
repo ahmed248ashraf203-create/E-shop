@@ -4,6 +4,7 @@ import { Link } from "../context/RouterContext";
 import { useStore } from "../context/store-state";
 import { useCopy } from "../i18n";
 import { money } from "../utils";
+import { FreeShippingProgress } from "./FreeShippingProgress";
 import { findCatalogProductById, getProductSlug } from "../data/catalog";
 import "./CartDrawer.css";
 
@@ -52,7 +53,7 @@ export function CartDrawer() {
             ×
           </button>
         </header>
-        <div className="drawer-shipping"><div><span>↗</span><p>{t('inlineText002')}</p></div></div>
+        {store.cart.length > 0 && <div className="drawer-shipping"><span>↗</span><FreeShippingProgress amount={total} language={store.language}/></div>}
         {store.cart.length === 0 ? (
           <div className="drawer-empty">
             <span>□</span>

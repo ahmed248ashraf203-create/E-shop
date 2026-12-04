@@ -46,12 +46,20 @@ function PrivacyContent({ language }: { language: "en" | "ar" }) {
   </>;
 }
 
+function PolicyContent({ path, language }: { path: string; language: "en" | "ar" }) {
+  if (path === "/shipping") return language === "en" ? <><p>Shipping takes 5 to 15 days.</p><p>Delivery is free on orders of EGP 2,000 or more. Otherwise, the shipping cost depends on the governorate and is shown at checkout.</p></> : <><p>مدة الشحن من 5 إلى 15 يوم.</p><p>التوصيل مجاني للطلبات من 2,000 جنيه. وفي غير ذلك، تختلف تكلفة الشحن حسب المحافظة وتظهر عند إتمام الطلب.</p></>;
+  if (path === "/returns") return language === "en" ? <><p>You can exchange an order within 14 days.</p><p>You can request a return or refund within 3 days from the date you receive the order.</p></> : <><p>يمكنكِ استبدال الطلب خلال 14 يومًا.</p><p>يمكنكِ طلب الإرجاع أو استرداد المبلغ خلال 3 أيام من تاريخ استلام الطلب.</p></>;
+  if (path === "/terms") return language === "en" ? <><h2>Payment</h2><p>Cash on delivery is available now. Online payment will be added later.</p><h2>Shipping</h2><p>Shipping takes 5 to 15 days. Delivery is free on orders of EGP 2,000 or more; otherwise, the cost depends on the governorate and appears at checkout.</p><h2>Exchanges and returns</h2><p>Exchanges are available within 14 days. Return or refund requests must be made within 3 days of receiving the order.</p></> : <><h2>الدفع</h2><p>الدفع عند الاستلام متاح حاليًا، وسيُضاف الدفع أونلاين لاحقًا.</p><h2>الشحن</h2><p>مدة الشحن من 5 إلى 15 يوم. التوصيل مجاني للطلبات من 2,000 جنيه، وإلا فتختلف التكلفة حسب المحافظة وتظهر عند إتمام الطلب.</p><h2>الاستبدال والاسترجاع</h2><p>الاستبدال متاح خلال 14 يومًا. ويجب تقديم طلب الإرجاع أو استرداد المبلغ خلال 3 أيام من استلام الطلب.</p></>;
+  if (path === "/faq") return language === "en" ? <><h2>How long does shipping take?</h2><p>Shipping takes 5 to 15 days.</p><h2>Can I exchange my order?</h2><p>Yes, within 14 days.</p><h2>Can I request a return or refund?</h2><p>Yes, within 3 days from receiving the order.</p><h2>How can I pay?</h2><p>Cash on delivery is available now. Online payment will be added later.</p><h2>Is shipping free?</h2><p>Delivery is free on orders of EGP 2,000 or more. Otherwise, the cost depends on the governorate and appears at checkout.</p></> : <><h2>ما مدة الشحن؟</h2><p>مدة الشحن من 5 إلى 15 يوم.</p><h2>هل يمكنني استبدال الطلب؟</h2><p>نعم، خلال 14 يومًا.</p><h2>هل يمكنني طلب الإرجاع أو استرداد المبلغ؟</h2><p>نعم، خلال 3 أيام من استلام الطلب.</p><h2>كيف يمكنني الدفع؟</h2><p>الدفع عند الاستلام متاح حاليًا، وسيُضاف الدفع أونلاين لاحقًا.</p><h2>هل الشحن مجاني؟</h2><p>التوصيل مجاني للطلبات من 2,000 جنيه. وفي غير ذلك، تختلف التكلفة حسب المحافظة وتظهر عند إتمام الطلب.</p></>;
+  return <p>{language === "en" ? pages[path].note : "يُرجى إضافة المحتوى المعتمد لهذه الصفحة في إعدادات الموقع."}</p>;
+}
+
 export function InfoPage({ path }: { path: string }) {
   const language = useStore().language;
   const page = pages[path];
   return <main className="info-page section-wrap">
     <div className="breadcrumbs"><Link to="/">{language === "en" ? "Home" : "الرئيسية"}</Link><span>/</span><b>{page[language]}</b></div>
     <header><p className="eyebrow">ROVANDA</p><h1>{page[language]}</h1></header>
-    <section className="info-page-content">{path === "/privacy" ? <PrivacyContent language={language}/> : <p>{language === "en" ? page.note : "يُرجى إضافة المحتوى المعتمد لهذه الصفحة في إعدادات الموقع."}</p>}</section>
+    <section className="info-page-content">{path === "/privacy" ? <PrivacyContent language={language}/> : ["/shipping", "/returns", "/terms", "/faq"].includes(path) ? <PolicyContent path={path} language={language}/> : <p>{language === "en" ? page.note : "يُرجى إضافة المحتوى المعتمد لهذه الصفحة في إعدادات الموقع."}</p>}</section>
   </main>;
 }

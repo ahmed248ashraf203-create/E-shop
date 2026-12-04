@@ -76,7 +76,13 @@ export type ShippingRate = {
   selected: boolean;
 };
 export type StoreCart = {
-  items: Array<{ key: string; id: number; quantity: number; name: string; totals?: { line_subtotal?: string } }>;
+  items: Array<{
+    key: string;
+    id: number;
+    quantity: number;
+    name: string;
+    totals?: { line_subtotal?: string };
+  }>;
   coupons?: Array<{
     code: string;
     type?: string;
@@ -107,22 +113,31 @@ export function summarizeStoreCoupon(cart: StoreCart) {
   const coupon = cart.coupons?.[0];
   const minorUnit = cart.totals?.currency_minor_unit ?? 2;
   const divisor = 10 ** minorUnit;
-  const discount = Number(cart.totals?.total_discount ?? coupon?.totals?.total_discount ?? 0) / divisor;
-  const subtotalMinor = Number(cart.totals?.total_items ?? 0) || cart.items.reduce(
-    (sum, item) => sum + Number(item.totals?.line_subtotal ?? 0),
-    0,
-  );
+  const discount =
+    Number(cart.totals?.total_discount ?? coupon?.totals?.total_discount ?? 0) /
+    divisor;
+  const subtotalMinor =
+    Number(cart.totals?.total_items ?? 0) ||
+    cart.items.reduce(
+      (sum, item) => sum + Number(item.totals?.line_subtotal ?? 0),
+      0,
+    );
   const subtotal = subtotalMinor / divisor;
-  const type = coupon?.discount_type ?? coupon?.type ?? '';
-  const percent = type === 'percent' && subtotal > 0
-    ? Math.min(100, Math.round((discount / subtotal) * 100))
-    : 0;
-  return { code: coupon?.code ?? '', type, percent, discount, subtotal };
+  const type = coupon?.discount_type ?? coupon?.type ?? "";
+  const percent =
+    type === "percent" && subtotal > 0
+      ? Math.min(100, Math.round((discount / subtotal) * 100))
+      : 0;
+  return { code: coupon?.code ?? "", type, percent, discount, subtotal };
 }
 export type PlacedOrder = {
   order_id: number;
   order_key: string;
   status?: string;
+  shipping_total?: string;
+  shipping_method_title?: string;
+  shipping_state?: string;
+  payment_method_title?: string;
 };
 export type GuestOrder = PlacedOrder & { email: string; phone: string };
 export type CustomerOrder = {
@@ -132,6 +147,10 @@ export type CustomerOrder = {
   date: string;
   total: string;
   currency: string;
+  shipping_total?: string;
+  shipping_method_title?: string;
+  shipping_state?: string;
+  payment_method_title?: string;
   items: Array<{
     name: string;
     quantity: number;
@@ -151,7 +170,8 @@ export class WordPressApiError extends Error {
     this.code = code;
   }
 }
-const variationPriceCache = new Map<number, number>();
+const CACHE_TTL = 5 * 60 * 1000;
+const variationPriceCache = new Map<number, { price: number; at: number }>();
 
 export type StoreVariation = {
   variationId: number;
@@ -161,48 +181,165 @@ export type StoreVariation = {
   available: boolean;
   stockQuantity?: number;
   variation: { attribute: string; value: string }[];
+  image?: string;
 };
-const productVariationCache = new Map<string, Promise<StoreVariation[]>>();
+const productVariationCache = new Map<string, { request: Promise<StoreVariation[]>; at: number }>();
 
-export function fetchProductVariations(productId: string, language: "en" | "ar") {
+type VariationAttribute = { attribute: string; value: string };
+
+type VariationSource = {
+  attributes?: {
+    name?: string;
+    attribute?: string;
+    value?: string;
+    option?: string;
+  }[];
+  permalink?: string;
+  variation?: string;
+};
+
+/**
+ * Builds the `{ attribute, value }` list for one Store API variation item.
+ * 1) item.attributes (populated on some WooCommerce versions)
+ * 2) permalink query string: ?attribute_size=200X300 -> { attribute: "size", value: "200X300" }
+ * 3) variation string: "SIZE: 200X300" (parts separated by ", ")
+ * The attribute stays the lowercase slug because it is sent later in cart/add-item.
+ */
+export function extractVariationAttributes(
+  item: VariationSource,
+): VariationAttribute[] {
+  const fromAttributes = (item.attributes ?? []).flatMap((attr) => {
+    const attribute = attr.attribute ?? attr.name ?? "";
+    const value = attr.value ?? attr.option ?? "";
+    return attribute && value ? [{ attribute, value }] : [];
+  });
+  if (fromAttributes.length) return fromAttributes;
+
+  if (item.permalink) {
+    try {
+      const fromPermalink: VariationAttribute[] = [];
+      new URL(item.permalink).searchParams.forEach((value, key) => {
+        if (!key.startsWith("attribute_")) return;
+        const attribute = key.slice("attribute_".length);
+        if (attribute && value) fromPermalink.push({ attribute, value });
+      });
+      if (fromPermalink.length) return fromPermalink;
+    } catch {
+      // Invalid permalink: fall through to the variation string.
+    }
+  }
+
+  if (item.variation) {
+    return item.variation.split(", ").flatMap((part) => {
+      const separator = part.indexOf(":");
+      if (separator < 1) return [];
+      const attribute = part.slice(0, separator).trim().toLowerCase();
+      const value = part.slice(separator + 1).trim();
+      return attribute && value ? [{ attribute, value }] : [];
+    });
+  }
+
+  return [];
+}
+
+function firstNumberInLabel(label: string) {
+  const match = label.match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : Number.POSITIVE_INFINITY;
+}
+
+function sortVariationsBySize<T extends { label: string }>(options: T[]): T[] {
+  return options
+    .map((option, index) => ({
+      option,
+      index,
+      size: firstNumberInLabel(option.label),
+    }))
+    .sort((a, b) => (a.size === b.size ? a.index - b.index : a.size - b.size))
+    .map(({ option }) => option);
+}
+
+export function fetchProductVariations(
+  productId: string,
+  language: "en" | "ar",
+) {
   const key = `${productId}:${language}`;
   const cached = productVariationCache.get(key);
-  if (cached) return cached;
+  if (cached && Date.now() - cached.at < CACHE_TTL) return cached.request;
   const request = (async () => {
     if (!storeApi) return [];
     const url = new URL(`${storeApi}/products`);
     url.searchParams.set("type", "variation");
     url.searchParams.set("parent", productId);
     url.searchParams.set("per_page", "100");
-    const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "include" });
-    if (!response.ok) throw new Error(`Could not load product variations (${response.status})`);
-    const variations = await response.json() as {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      credentials: "include",
+    });
+    if (!response.ok)
+      throw new Error(`Could not load product variations (${response.status})`);
+    const variations = (await response.json()) as {
       id: number;
-      attributes?: { name?: string; attribute?: string; value?: string; option?: string }[];
-      prices?: { price?: string; regular_price?: string; currency_minor_unit?: number };
+      attributes?: {
+        name?: string;
+        attribute?: string;
+        value?: string;
+        option?: string;
+      }[];
+      permalink?: string;
+      variation?: string;
+      images?: { src?: string }[];
+      prices?: {
+        price?: string;
+        regular_price?: string;
+        currency_minor_unit?: number;
+      };
       is_in_stock?: boolean;
       stock_status?: string;
       stock_quantity?: number | null;
     }[];
     const options = variations.flatMap((item) => {
-      const attrs = (item.attributes ?? []).flatMap((attr) => {
-        const attribute = attr.attribute ?? attr.name ?? "";
-        const value = attr.value ?? attr.option ?? "";
-        return attribute && value ? [{ attribute, value }] : [];
-      });
+      const attrs = extractVariationAttributes(item);
       if (!attrs.length) return [];
       const rawPrice = Number(item.prices?.price);
-      const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : 0;
-      const sizeAttr = attrs.find((attr) => /size|length|pa_size|المقاس|الطول|العرض/i.test(attr.attribute));
-      const label = attrs.length > 1 ? attrs.map((attr) => attr.value).join(" / ") : sizeAttr?.value ?? attrs[0].value;
+      const price =
+        Number.isFinite(rawPrice) && rawPrice > 0
+          ? rawPrice / 10 ** (item.prices?.currency_minor_unit ?? 2)
+          : 0;
+      const sizeAttr = attrs.find((attr) =>
+        /size|length|pa_size|المقاس|الطول|العرض/i.test(attr.attribute),
+      );
+      const label =
+        attrs.length > 1
+          ? attrs.map((attr) => attr.value).join(" / ")
+          : (sizeAttr?.value ?? attrs[0].value);
       const rawRegularPrice = Number(item.prices?.regular_price);
-      const regularPrice = Number.isFinite(rawRegularPrice) && rawRegularPrice > 0 ? rawRegularPrice / 10 ** (item.prices?.currency_minor_unit ?? 2) : undefined;
-      return [{ variationId: item.id, label, price, ...(regularPrice ? { regularPrice } : {}), available: item.is_in_stock ?? item.stock_status !== "outofstock", ...(typeof item.stock_quantity === 'number' ? { stockQuantity: item.stock_quantity } : {}), variation: attrs }];
+      const regularPrice =
+        Number.isFinite(rawRegularPrice) && rawRegularPrice > 0
+          ? rawRegularPrice / 10 ** (item.prices?.currency_minor_unit ?? 2)
+          : undefined;
+      return [
+        {
+          variationId: item.id,
+          label,
+          price,
+          ...(regularPrice ? { regularPrice } : {}),
+          available: item.is_in_stock ?? item.stock_status !== "outofstock",
+          ...(typeof item.stock_quantity === "number"
+            ? { stockQuantity: item.stock_quantity }
+            : {}),
+          variation: attrs,
+          ...(item.images?.[0]?.src ? { image: item.images[0].src } : {}),
+        },
+      ];
     });
     const pricedOptions = await fetchVariationPrices(options);
-    return pricedOptions.filter((option) => Number.isFinite(option.price) && option.price > 0);
+    return sortVariationsBySize(
+      pricedOptions.filter(
+        (option) => Number.isFinite(option.price) && option.price > 0,
+      ),
+    );
   })();
-  productVariationCache.set(key, request);
+  productVariationCache.set(key, { request, at: Date.now() });
   request.catch(() => productVariationCache.delete(key));
   return request;
 }
@@ -216,7 +353,7 @@ export async function fetchVariationPrices<
       if (!size.variationId) return size;
       if (Number.isFinite(size.price) && size.price > 0) return size;
       const cached = variationPriceCache.get(size.variationId);
-      if (cached !== undefined) return { ...size, price: cached };
+      if (cached && Date.now() - cached.at < CACHE_TTL) return { ...size, price: cached.price };
       try {
         const response = await fetch(
           `${storeApi}/products/${size.variationId}`,
@@ -224,15 +361,23 @@ export async function fetchVariationPrices<
         );
         if (!response.ok) return size;
         const variation = (await response.json()) as {
-          prices?: { price?: string; regular_price?: string; currency_minor_unit?: number };
+          prices?: {
+            price?: string;
+            regular_price?: string;
+            currency_minor_unit?: number;
+          };
         };
         const rawPrice = Number(variation.prices?.price);
         if (!Number.isFinite(rawPrice)) return size;
         const price =
           rawPrice / 10 ** (variation.prices?.currency_minor_unit ?? 2);
-        variationPriceCache.set(size.variationId, price);
+        variationPriceCache.set(size.variationId, { price, at: Date.now() });
         const rawRegularPrice = Number(variation.prices?.regular_price);
-        const regularPrice = Number.isFinite(rawRegularPrice) && rawRegularPrice > 0 ? rawRegularPrice / 10 ** (variation.prices?.currency_minor_unit ?? 2) : undefined;
+        const regularPrice =
+          Number.isFinite(rawRegularPrice) && rawRegularPrice > 0
+            ? rawRegularPrice /
+              10 ** (variation.prices?.currency_minor_unit ?? 2)
+            : undefined;
         return { ...size, price, ...(regularPrice ? { regularPrice } : {}) };
       } catch {
         return size;
@@ -541,6 +686,7 @@ export async function placeStoreOrder(
   note: string,
   rate?: ShippingRate,
   couponCode = "",
+  chosenPaymentMethod = "cod",
 ) {
   try {
     await refreshCustomerSession();
@@ -563,13 +709,8 @@ export async function placeStoreOrder(
         rate_id: rate.rate_id,
       });
     }
-    const paymentMethod = cart.payment_methods?.includes("cod")
-      ? "cod"
-      : cart.payment_methods?.[0];
-    if (!paymentMethod)
-      throw new Error(
-        "No payment method is enabled for checkout in WooCommerce.",
-      );
+    const paymentMethod = cart.payment_methods?.includes(chosenPaymentMethod) ? chosenPaymentMethod : undefined;
+    if (!paymentMethod) throw new Error(chosenPaymentMethod === "cod" ? "Cash on delivery is not enabled in WooCommerce." : "The selected payment method is unavailable.");
     const simpleProductSizes = items.flatMap((item) =>
       item.variant && !item.variation?.length
         ? [

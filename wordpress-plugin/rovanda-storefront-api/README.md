@@ -41,7 +41,7 @@ Base URL: `{{baseUrl}}/rovanda/v1`, where `baseUrl` is the WordPress REST root, 
 | POST | `/logout` | Signed-in customer + nonce | End the current WordPress session. |
 | POST | `/password-reset` | Public | Request WordPress's password reset email. Always returns the same generic message. Body: `email`. |
 | GET | `/reviews?product={id}` | Public | List approved WooCommerce product reviews, with rating and verified-owner status. |
-| POST | `/reviews` | Public, rate limited | Submit a WooCommerce product review. Body: `product`, `name`, `email`, `rating` (1–5), `body`. WordPress comment moderation controls publication. |
+| POST | `/reviews` | Public, rate limited | Submit a WooCommerce product review. Multipart fields: `product`, `name`, `email`, `rating` (1–5), `body`, and optional `images[]` (up to 3 JPG / PNG / WebP files, 5 MB each). WordPress comment moderation controls publication. |
 | GET | `/customer` or `/me` | Signed-in customer + nonce | Current customer and saved billing/shipping details. `/me` preserves the existing frontend response. |
 | PUT | `/customer` | Signed-in customer + nonce | Update allowed name, email, and billing/shipping fields. Customer roles/permissions cannot be changed. |
 | GET | `/customer/orders?page=1&per_page=10` | Signed-in customer + nonce | Paginated orders owned by the current customer. |
@@ -112,7 +112,7 @@ The plugin reflects only the configured origin(s) and allows credentialed reques
 - Passwords must be at least 10 characters and contain at least three character classes.
 - Protected endpoints use WordPress cookie authentication, `X-WP-Nonce`, `permission_callback`, current-user ownership checks, and WooCommerce CRUD APIs (HPOS compatible).
 - Password reset uses WordPress `retrieve_password()` and returns a non-enumerating response.
-- Product review submission is limited to 5 attempts per IP per hour and uses WordPress comment moderation. Enable product reviews in WooCommerce (**Settings → Products → Reviews**) and configure comment moderation as desired. Review photos and videos are not supported by this endpoint.
+- Product review submission is limited to 5 attempts per IP per hour and uses WordPress comment moderation. Enable product reviews in WooCommerce (**Settings → Products → Reviews**) and configure comment moderation as desired. Approved review responses include `images: [{ id, url, thumb }]`; uploaded image attachment ids are stored in `rovanda_review_images` comment meta.
 - Do not expose WooCommerce consumer keys/secrets in the browser. This frontend uses the public Store API and customer cookie session.
 
 ## Postman

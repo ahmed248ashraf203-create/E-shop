@@ -4,6 +4,7 @@ import { Link } from '../context/RouterContext'
 import { useStore } from '../context/store-state'
 import { useCopy } from '../i18n'
 import { money } from '../utils'
+import { FreeShippingProgress } from '../components/FreeShippingProgress'
 import { applyStoreCoupon, summarizeStoreCoupon } from '../data/wordpressCommerce'
 import { findCatalogProductById, getProductSlug } from '../data/catalog'
 
@@ -111,7 +112,7 @@ export function Cart() {
         })}
         <Link className="continue-link" to="/collections">← {t('continueShopping')}</Link>
       </section>
-      <aside className="summary-card"><h2>{t('cart')}</h2><div className="shipping-progress"><span>↗</span><p>{t('inlineText078')}</p></div>
+      <aside className="summary-card"><h2>{t('cart')}</h2><div className="shipping-progress"><span>↗</span><FreeShippingProgress amount={total} language={store.language}/></div>
         <div className="coupon-box"><label>{t('promoCode')}</label><div><input value={code} onChange={(event) => setCode(event.target.value)} placeholder={t('codeHint')}/><button type="button" onClick={() => void apply()} disabled={busy}>{busy ? '…' : t('apply')}</button></div>{couponMessage && <small role="status">{couponMessage}</small>}</div>
         <div className="summary-rows"><div><span>{t('subtotal')}</span><b>{money(shownSubtotal, store.language)}</b></div>{shownDiscount > 0 && <div className="saving-row"><span>{t('discount')}{couponPercent ? ` (${couponPercent}%)` : ''}</span><b>− {money(shownDiscount, store.language)}</b></div>}<div><span>{t('deliveryFee')}</span><b>{t('inlineText079')}</b></div><div className="summary-total"><span>{t('total')}</span><b>{money(total, store.language)}</b></div></div>
         <p className="tax-note">{t('inlineText080')}</p>

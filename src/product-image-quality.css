@@ -28,7 +28,8 @@
 
 .detail-main-image-frame {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  min-height: clamp(320px, 45vw, 620px);
+  max-height: 80vh;
   margin: 0;
   display: grid;
   place-items: center;
@@ -45,9 +46,32 @@
 .detail-main-image {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-height: 80vh;
+  object-fit: contain;
   background: transparent;
+  transition: transform 180ms ease-out;
+  cursor: zoom-in;
+}
+.detail-main-image-frame.is-zoomed .detail-main-image:not(.low-resolution-photo) { transform: scale(2); }
+.detail-main-image-frame { position: relative; }
+.product-image-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: #111e; }
+.product-image-overlay img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.product-image-overlay button { position: absolute; inset-block-start: 16px; inset-inline-end: 20px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #222; font-size: 28px; cursor: pointer; }
+@media (hover: none) { .detail-main-image { cursor: zoom-in; } }
+@media (prefers-reduced-motion: reduce) { .detail-main-image { transition: none; } }
+
+/* Overrides legacy `.detail-gallery > img` sizing in App.css. */
+.detail-gallery > img.detail-main-image {
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .detail-main-image-frame { min-height: 82vw; max-height: none; }
+  .detail-main-image, .detail-gallery > img.detail-main-image { max-height: 82vh; }
 }
 
 .detail-main-image.low-resolution-photo {

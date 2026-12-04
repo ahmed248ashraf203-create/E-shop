@@ -4,6 +4,7 @@ import { useCatalog } from '../context/catalog-state'
 import { useStore } from '../context/store-state'
 import { useCopy } from '../i18n'
 import { money } from '../utils'
+import { FreeShippingProgress } from '../components/FreeShippingProgress'
 import { fetchGovernorates, getCustomerToken, placeStoreOrder, quoteStoreShipping, selectStoreShipping, summarizeStoreCoupon, type Governorate, type ShippingRate, type StoreAddress } from '../data/wordpressCommerce'
 import { findCatalogProductById } from '../data/catalog'
 
@@ -31,8 +32,9 @@ export function Checkout() {
   const [serverDiscount, setServerDiscount] = useState(() => couponCode ? Number(sessionStorage.getItem('rovanda-applied-coupon-discount') ?? 0) : 0)
   const [serverDiscountPercent, setServerDiscountPercent] = useState(() => couponCode ? Number(sessionStorage.getItem('rovanda-applied-coupon-percent') ?? 0) : 0)
   const [busy, setBusy] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<'cod'>('cod')
   const [error, setError] = useState('')
-  const [placed, setPlaced] = useState<{ number: string; guest: boolean } | null>(null)
+  const [placed, setPlaced] = useState<{ number: string; guest: boolean; shippingTitle: string; shippingCost: number; governorate: string; paymentTitle: string } | null>(null)
   const quoteSequence = useRef(0)
 
   useEffect(() => {
@@ -76,7 +78,7 @@ export function Checkout() {
         sessionStorage.setItem('rovanda-applied-coupon-percent', String(quote.discountPercent))
         sessionStorage.setItem('rovanda-applied-coupon-subtotal', String(quote.subtotal))
       }
-      const initial = quote.rates.find((rate) => rate.selected)
+      const initial = quote.rates.find((rate) => rate.selected) ?? quote.rates[0]
       if (initial) {
         const cart = await selectStoreShipping(initial)
         if (sequence !== quoteSequence.current) return
@@ -144,11 +146,11 @@ export function Checkout() {
     setBusy(true)
     setError('')
     try {
-      const order = await placeStoreOrder(store.cart, address(), fields.note.trim(), selectedRate ?? undefined, couponCode)
-      setPlaced({ number: String(order.order_id), guest: !getCustomerToken() })
+      const order = await placeStoreOrder(store.cart, address(), fields.note.trim(), selectedRate ?? undefined, couponCode, paymentMethod)
+      setPlaced({ number: String(order.order_id), guest: !getCustomerToken(), shippingTitle: selectedRate?.name ?? '', shippingCost: selectedRate ? fromMinor(selectedRate.price, selectedRate.currency_minor_unit) : 0, governorate: governorates.find((item) => item.code === fields.state)?.name ?? fields.state, paymentTitle: store.language === 'ar' ? 'الدفع عند الاستلام' : 'Cash on delivery' })
       store.clearCart()
-    } catch {
-      setError(t('orderSubmitError'))
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message.includes('Cash on delivery is not enabled') ? (store.language === 'ar' ? 'الدفع عند الاستلام غير مفعّل في ووكومرس. يرجى اختيار إعدادات الدفع المناسبة.' : 'Cash on delivery is not enabled in WooCommerce. Please enable it in payment settings.') : t('orderSubmitError'))
     } finally {
       setBusy(false)
     }
@@ -156,6 +158,7 @@ export function Checkout() {
 
   if (placed) return <main className="checkout-success section-wrap">
     <span>✓</span><p className="eyebrow">ROVANDA · #{placed.number}</p><h1>{t('orderSuccess')}</h1>
+    <div className="order-shipping-details"><p><b>{store.language === 'ar' ? 'طريقة الشحن' : 'Shipping method'}:</b> {placed.shippingTitle} · {placed.shippingCost === 0 ? (store.language === 'ar' ? 'مجاني' : 'Free') : money(placed.shippingCost, store.language)}</p><p><b>{store.language === 'ar' ? 'المحافظة' : 'Governorate'}:</b> {placed.governorate}</p><p><b>{store.language === 'ar' ? 'طريقة الدفع' : 'Payment method'}:</b> {placed.paymentTitle}</p><p><b>{store.language === 'ar' ? 'التوصيل المتوقع' : 'Estimated delivery'}:</b> {store.language === 'ar' ? 'من 5 إلى 15 يوم' : '5 to 15 days'}</p></div>
     {placed.guest && <div className="guest-order-next"><p>{store.language === 'ar' ? 'تم استلام طلبك كضيف. سجّلي حسابًا أو ادخلي لحسابك عشان تتابعي طلباتك وتشوفي تفاصيل الطلب.' : 'Your order was placed as a guest. Create an account or sign in to see and track your orders.'}</p><div><Link to="/account?mode=register" className="dark-button">{store.language === 'ar' ? 'إنشاء حساب' : 'Create an account'}</Link><Link to="/account?mode=login" className="light-button">{store.language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</Link></div></div>}
     <Link to="/collections" className="continue-link">{t('continueShopping')} →</Link>
   </main>
@@ -183,13 +186,17 @@ export function Checkout() {
           <label className="span-two">{t('notes')}<textarea rows={3} value={fields.note} onChange={(event) => update('note', event.target.value)}/></label>
         </div>
         {governoratesError && <p className="form-message form-message-warning">{t('inlineText090')}</p>}
-        {fields.state && <div className="shipping-options"><h3>{t('inlineText091')}</h3>{busy && !rates.length && <p>{t('inlineText092')}</p>}{rates.length > 0 ? rates.map((rate) => <label className={'payment-choice ' + (selectedRate?.rate_id === rate.rate_id ? 'chosen' : '')} key={rate.package_id + ':' + rate.rate_id}><input type="radio" checked={selectedRate?.rate_id === rate.rate_id} onChange={() => void chooseRate(rate)}/><span><b>{rate.name}</b><small>{money(fromMinor(rate.price, rate.currency_minor_unit), store.language)}</small></span><i/></label>) : !busy && !governoratesError && <p>{t('inlineText093')}</p>}</div>}
+        {fields.state && rates.length > 1 && <div className="shipping-options"><h3>{t('inlineText091')}</h3>{rates.map((rate) => <label className={'payment-choice ' + (selectedRate?.rate_id === rate.rate_id ? 'chosen' : '')} key={rate.package_id + ':' + rate.rate_id}><input type="radio" checked={selectedRate?.rate_id === rate.rate_id} onChange={() => void chooseRate(rate)}/><span><b>{rate.name}</b><small>{money(fromMinor(rate.price, rate.currency_minor_unit), store.language)}</small></span><i/></label>)}</div>}
         </section>
+        {busy && fields.state && <p role="status">{t('inlineText092')}</p>}
+        {!busy && fields.state && !rates.length && !error && !governoratesError && <p role="status">{t('inlineText093')}</p>}
         {error && <p className="form-message form-message-error" role="alert">{error}</p>}
-        <button className="dark-button full-button" disabled={busy || !selectedRate}>{busy ? (t('inlineText094')) : t('placeOrder')} →</button>
+        {error && fields.state && !rates.length && <button type="button" className="light-button" onClick={() => void onGovernorate(fields.state)}>{store.language === 'ar' ? 'إعادة المحاولة' : 'Retry shipping quote'}</button>}
+        <section className="checkout-section payment-method-section"><h2><i>03</i>{store.language === 'ar' ? 'طريقة الدفع' : 'Payment method'}</h2><label className="payment-choice chosen"><input type="radio" name="payment-method" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')}/><span><b>{store.language === 'ar' ? 'الدفع عند الاستلام' : 'Cash on delivery'}</b></span><i/></label><label className="payment-choice disabled"><input type="radio" disabled/><span><b>{store.language === 'ar' ? 'الدفع أونلاين (بطاقة / محفظة)' : 'Pay online (card / wallet)'}</b><small className="coming-soon-badge">{store.language === 'ar' ? 'قريبًا' : 'Coming soon'}</small></span><i/></label>{/* TODO(payment-gateway): connect the online payment provider here. */}</section>
+        <button className="dark-button full-button" disabled={busy || !selectedRate || !rates.length}>{busy ? (t('inlineText094')) : t('placeOrder')} →</button>
         <p className="privacy-note">{t('inlineText095')}</p>
       </form>
-      <aside className="checkout-summary"><h2>{t('cart')}</h2>{store.cart.map((item, index) => { const product = findCatalogProductById(products, item.productId); if (!product) return <div className="checkout-item checkout-item-unavailable" key={item.productId + '-missing-' + index}><span>{t('inlineText096')}<small>{t('quantity')}: {item.quantity}</small></span></div>; return <div className="checkout-item" key={item.productId + '-' + (item.variant ?? '') + '-' + index}>{product.image ? <img src={product.image} alt="" loading="lazy" decoding="async"/> : <span className="checkout-item-image-placeholder" aria-hidden="true"/>}<span>{product.name[store.language]}{item.variant && <small> · {item.variant}</small>}<small>{t('quantity')}: {item.quantity}</small></span><b>{money((item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price) * item.quantity, store.language)}</b></div>})}<div className="summary-rows"><div><span>{t('subtotal')}</span><b>{money(serverSubtotal ?? store.subtotal, store.language)}</b></div>{serverDiscount > 0 && <div className="saving-row"><span>{serverDiscountPercent ? `${t('discount')} (${serverDiscountPercent}%)` : t('discount')}</span><b>− {money(serverDiscount, store.language)}</b></div>}<div><span>{t('deliveryFee')}</span><b>{selectedRate ? money(fromMinor(selectedRate.price, selectedRate.currency_minor_unit), store.language) : (t('inlineText097'))}</b></div><div className="summary-total"><span>{t('total')}</span><b>{serverTotal !== null ? money(serverTotal, store.language) : money(Math.max(0, (serverSubtotal ?? store.subtotal) + (selectedRate ? fromMinor(selectedRate.price, selectedRate.currency_minor_unit) : 0) - serverDiscount), store.language)}</b></div></div></aside>
+      <aside className="checkout-summary"><h2>{t('cart')}</h2><FreeShippingProgress amount={Math.max(0, (serverSubtotal ?? store.subtotal) - serverDiscount)} language={store.language}/>{store.cart.map((item, index) => { const product = findCatalogProductById(products, item.productId); if (!product) return <div className="checkout-item checkout-item-unavailable" key={item.productId + '-missing-' + index}><span>{t('inlineText096')}<small>{t('quantity')}: {item.quantity}</small></span></div>; return <div className="checkout-item" key={item.productId + '-' + (item.variant ?? '') + '-' + index}>{product.image ? <img src={product.image} alt="" loading="lazy" decoding="async"/> : <span className="checkout-item-image-placeholder" aria-hidden="true"/>}<span>{product.name[store.language]}{item.variant && <small> · {item.variant}</small>}<small>{t('quantity')}: {item.quantity}</small></span><b>{money((item.variantPrice ?? product.localizedPrices?.[store.language] ?? product.price) * item.quantity, store.language)}</b></div>})}<div className="summary-rows"><div><span>{t('subtotal')}</span><b>{money(serverSubtotal ?? store.subtotal, store.language)}</b></div>{serverDiscount > 0 && <div className="saving-row"><span>{serverDiscountPercent ? `${t('discount')} (${serverDiscountPercent}%)` : t('discount')}</span><b>− {money(serverDiscount, store.language)}</b></div>}<div><span>{store.language === 'ar' ? 'الشحن' : 'Shipping'}{selectedRate && rates.length === 1 ? ` · ${selectedRate.name}` : ''}</span><b>{selectedRate ? (fromMinor(selectedRate.price, selectedRate.currency_minor_unit) === 0 ? (store.language === 'ar' ? 'مجاني' : 'Free') : money(fromMinor(selectedRate.price, selectedRate.currency_minor_unit), store.language)) : busy ? (store.language === 'ar' ? 'جارٍ التحقق…' : 'Checking…') : (store.language === 'ar' ? 'أدخلي المحافظة' : 'Enter governorate')}</b></div><div className="summary-total"><span>{t('total')}</span><b>{serverTotal !== null ? money(serverTotal, store.language) : money(Math.max(0, (serverSubtotal ?? store.subtotal) + (selectedRate ? fromMinor(selectedRate.price, selectedRate.currency_minor_unit) : 0) - serverDiscount), store.language)}</b></div></div></aside>
     </div>
   </main>
 }

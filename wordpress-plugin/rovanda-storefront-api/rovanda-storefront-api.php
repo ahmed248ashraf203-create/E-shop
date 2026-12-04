@@ -62,6 +62,7 @@ final class Rovanda_Storefront_API {
 		$comments = get_comments( array( 'post_id' => $product_id, 'status' => 'approve', 'type' => 'review', 'orderby' => 'comment_date_gmt', 'order' => 'DESC', 'number' => $per_page, 'offset' => ( $page - 1 ) * $per_page ) );
 		$reviews = array_map( function ( $comment ) {
 			$verified = function_exists( 'wc_review_is_from_verified_owner' ) && wc_review_is_from_verified_owner( $comment->comment_ID );
+			$image_ids = array_map( 'absint', (array) get_comment_meta( $comment->comment_ID, 'rovanda_review_images', true ) );
 			return array(
 				'id' => (string) $comment->comment_ID,
 				'name' => (string) get_comment_author( $comment ),
@@ -69,6 +70,7 @@ final class Rovanda_Storefront_API {
 				'body' => (string) get_comment_text( $comment ),
 				'createdAt' => get_comment_date( 'c', $comment ),
 				'verified' => (bool) $verified,
+				'images' => self::review_image_data( $image_ids ),
 			);
 		}, $comments );
 		$response = new WP_REST_Response( $reviews );
@@ -85,11 +87,15 @@ final class Rovanda_Storefront_API {
 		$email = sanitize_email( $request->get_param( 'email' ) );
 		$body = sanitize_textarea_field( $request->get_param( 'body' ) );
 		$rating = absint( $request->get_param( 'rating' ) );
+		$files = self::review_upload_files( $request );
 		if ( ! $product_id || 'product' !== get_post_type( $product_id ) || ! comments_open( $product_id ) ) {
 			return self::error( 'rovanda_review_unavailable', __( 'Reviews are not available for this product.', 'rovanda-storefront-api' ), 400 );
 		}
 		if ( ! $name || ! is_email( $email ) || strlen( $body ) < 5 || $rating < 1 || $rating > 5 ) {
 			return self::error( 'rovanda_review_invalid', __( 'Enter your name, a valid email, a rating, and a review.', 'rovanda-storefront-api' ), 400 );
+		}
+		if ( is_wp_error( $files ) ) {
+			return $files;
 		}
 		$comment_id = wp_new_comment( wp_slash( array(
 			'comment_post_ID' => $product_id,
@@ -103,6 +109,20 @@ final class Rovanda_Storefront_API {
 			return self::error( 'rovanda_review_failed', __( 'The review could not be submitted. Please try again.', 'rovanda-storefront-api' ), 400 );
 		}
 		update_comment_meta( $comment_id, 'rating', $rating );
+		$attachment_ids = array();
+		foreach ( array_keys( $files ) as $index ) {
+			$key = 'rovanda_review_upload_' . $index;
+			$_FILES[ $key ] = $files[ $index ];
+			$attachment_id = media_handle_upload( $key, $product_id, array(), array( 'test_form' => false, 'mimes' => array( 'jpg|jpeg|jpe' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp' ) ) );
+			unset( $_FILES[ $key ] );
+			if ( is_wp_error( $attachment_id ) ) {
+				foreach ( $attachment_ids as $saved_id ) { wp_delete_attachment( $saved_id, true ); }
+				wp_delete_comment( $comment_id, true );
+				return self::error( 'rovanda_review_image_upload_failed', __( 'A review image could not be uploaded.', 'rovanda-storefront-api' ), 400 );
+			}
+			$attachment_ids[] = absint( $attachment_id );
+		}
+		if ( $attachment_ids ) { update_comment_meta( $comment_id, 'rovanda_review_images', $attachment_ids ); }
 		if ( class_exists( 'WC_Comments' ) && method_exists( 'WC_Comments', 'clear_transients' ) ) {
 			WC_Comments::clear_transients( $product_id );
 		}
@@ -115,7 +135,46 @@ final class Rovanda_Storefront_API {
 			'createdAt' => get_comment_date( 'c', $comment ),
 			'verified' => false,
 			'approved' => '1' === (string) $comment->comment_approved,
+			'images' => self::review_image_data( $attachment_ids ),
 		), 201 );
+	}
+
+	private static function review_upload_files( WP_REST_Request $request ) {
+		$uploads = $request->get_file_params();
+		if ( empty( $uploads['images'] ) ) { return array(); }
+		$input = $uploads['images'];
+		$names = is_array( $input['name'] ) ? $input['name'] : array( $input['name'] );
+		if ( count( $names ) > 3 ) { return self::error( 'rovanda_review_too_many_images', __( 'A maximum of 3 review images is allowed.', 'rovanda-storefront-api' ), 400 ); }
+		$files = array();
+		$allowed = array( 'image/jpeg', 'image/png', 'image/webp' );
+		foreach ( $names as $index => $name ) {
+			$error = is_array( $input['error'] ) ? absint( $input['error'][ $index ] ) : absint( $input['error'] );
+			if ( UPLOAD_ERR_NO_FILE === $error ) { continue; }
+			$tmp = is_array( $input['tmp_name'] ) ? $input['tmp_name'][ $index ] : $input['tmp_name'];
+			$size = is_array( $input['size'] ) ? absint( $input['size'][ $index ] ) : absint( $input['size'] );
+			$real_mime = function_exists( 'mime_content_type' ) ? mime_content_type( $tmp ) : '';
+			if ( UPLOAD_ERR_OK !== $error || $size > 5 * MB_IN_BYTES || ! in_array( $real_mime, $allowed, true ) || ! @getimagesize( $tmp ) ) {
+				return self::error( 'rovanda_review_image_invalid', __( 'Use JPG, PNG, or WebP images up to 5 MB each.', 'rovanda-storefront-api' ), 400 );
+			}
+			$files[] = array( 'name' => sanitize_file_name( $name ), 'type' => $real_mime, 'tmp_name' => $tmp, 'error' => $error, 'size' => $size );
+		}
+		if ( $files ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		return $files;
+	}
+
+	private static function review_image_data( $attachment_ids ) {
+		$images = array();
+		foreach ( (array) $attachment_ids as $id ) {
+			$url = wp_get_attachment_image_url( absint( $id ), 'full' );
+			if ( ! $url ) { continue; }
+			$thumb = wp_get_attachment_image_url( absint( $id ), 'thumbnail' );
+			$images[] = array( 'id' => absint( $id ), 'url' => (string) $url, 'thumb' => (string) ( $thumb ? $thumb : $url ) );
+		}
+		return $images;
 	}
 
 	private static function error( $code, $message, $status ) {
@@ -476,6 +535,8 @@ final class Rovanda_Storefront_API {
 			);
 		}
 		$date = $order->get_date_created();
+		$shipping_items = $order->get_items( 'shipping' );
+		$shipping_item = $shipping_items ? reset( $shipping_items ) : false;
 		return array(
 			'id' => absint( $order->get_id() ),
 			'number' => (string) $order->get_order_number(),
@@ -483,6 +544,10 @@ final class Rovanda_Storefront_API {
 			'date' => $date ? $date->date( DATE_ATOM ) : '',
 			'total' => (string) $order->get_total(),
 			'currency' => (string) $order->get_currency(),
+			'shipping_total' => (string) $order->get_shipping_total(),
+			'shipping_method_title' => $shipping_item ? (string) $shipping_item->get_name() : '',
+			'shipping_state' => (string) $order->get_shipping_state(),
+			'payment_method_title' => (string) $order->get_payment_method_title(),
 			'items' => $items,
 		);
 	}
